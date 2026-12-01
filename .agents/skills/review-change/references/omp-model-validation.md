@@ -1,6 +1,22 @@
 # OMP 免費 reviewer 選型實測
 
-## 2026-11-23 重選（現行）
+## 2026-12-01 重選（現行）
+
+起因：主力 `inclusionai/ling-3.2-flash:free` 在 daodao#592 的本機 review 回 404「This model is unavailable for free. The paid version is available now」，已不在 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 免費目錄。當次目錄 10 個 `:free`（皆宣告支援 tools），沒有 11-23 之後的新模型，所以只重跑既有候選：鏈上的 particle、super-vl，以及 11-23 移出、唯一不同 provider 的 ernie。以 [omp-model-fixtures/run-eval.sh](omp-model-fixtures/run-eval.sh) 跑同四個 fixture，三個模型並行。
+
+| OpenRouter model ID | auth | clean | async | decoy | 中位秒（範圍） | 決定 |
+|---|---:|---:|---:|---:|---:|---|
+| `particle-ai/particle-1:free` | 4/5 | 3/3 | 2/3 | 2/2 | 10（2–69） | 主力：誤報 0；auth 一次回 No issues found，async 一次抓到但標 Medium |
+| `baidu/ernie-5.5-flash-preview:free` | 5/5 | 3/3 | 3/3 | 1/2 | 3（2–27） | 備援：缺陷題全中，誘餌一次把 `...ownerOnly` 展開說成改變行為 |
+| `nvidia/nemotron-3.5-super-vl:free` | 5/5 | 2/3 | 3/3 | 0/2 | 2（2–34） | 最後備援：缺陷題全中，乾淨題捏造 GET 缺 guard、誘餌兩次誤報 |
+
+三輪累計：particle auth 14/15、誘餌 5/6；ernie auth 14/15（11-17 另 1 次 429）、誘餌 4/6；super-vl auth 15/15、誘餌 3/6。particle 與 ernie 漏報率相同，particle 誤報較少，排主力；super-vl 誤報最多排最後。三家 provider 不重疊。
+
+這輪沒有任何候選四題全對，比 11-23 退步。免費引擎維持「補充」定位，漏報由 Codex 與 Claude 承擔；下次目錄出現新模型時優先重選。原始輸出未入庫（本機 scratchpad），判定規則同下方「方法」。
+
+---
+
+## 2026-11-23 重選（歷史）
 
 起因：主力 `thinkingmachines/inkling-2-small:free` 回 404「unavailable for free; paid version available」，已不在 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 免費目錄。當次目錄 11 個 `:free`（皆宣告支援 tools），11-17 後沒有新模型；`dots-3-note-preview`、`north-mini-code` 也已離開。OMP 19.1.0，以 [omp-model-fixtures/run-eval.sh](omp-model-fixtures/run-eval.sh) 重跑同四個 fixture，三個一組並行。
 
