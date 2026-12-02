@@ -18,6 +18,11 @@ test('改到 agent 指令檔不算文件：至少 standard', () => {
   assert.equal(tierOf('1\t1\tREVIEW.md'), 'standard');
 });
 
+test('套件清單等 .txt 不算文件，docs 底下的 .txt 才算', () => {
+  assert.equal(tierOf('1\t1\trequirements.txt'), 'standard');
+  assert.equal(tierOf('1\t1\tdocs/notes/todo.txt'), 'light');
+});
+
 test('docs 底下的程式碼不算文件', () => {
   assert.equal(tierOf('20\t0\tdocs/automation/examples/run.py'), 'standard');
 });
@@ -36,6 +41,12 @@ test('資料庫、權限、金流、CI：deep', () => {
     'src/modules/payment/refund.ts',
     '.github/workflows/code-review.yml',
     'src/routes/session.ts',
+    'src/lib/token.ts',
+    'src/security/verify.ts',
+    'src/utils/crypto.ts',
+    'src/tenant/scope.ts',
+    'src/routes/webhooks.ts',
+    'src/routes/admin/users.ts',
   ]) assert.equal(tierOf(`3\t1\t${p}`), 'deep', p);
 });
 
@@ -78,7 +89,12 @@ test('deep 的理由列出是哪個檔案觸發', () => {
 });
 
 test('CLI 讀 stdin 的 numstat 輸出 JSON，--force 生效', () => {
-  const run = args => JSON.parse(cp.execFileSync('node', [SCRIPT, ...args], { input: '3\t1\tdocs/a.md\n', env: { ...process.env, REVIEW_TIER: '' } }).toString());
+  const run = args => JSON.parse(cp.execFileSync('node', [SCRIPT, ...args], { input: '3\t1\tdocs/a.md\n' }).toString());
   assert.equal(run([]).tier, 'light');
   assert.equal(run(['--force', 'deep']).tier, 'deep');
+});
+
+test('shell 殘留的 REVIEW_TIER 環境變數不會悄悄改等級', () => {
+  const out = cp.execFileSync('node', [SCRIPT], { input: '3\t1\tsrc/auth/login.ts\n', env: { ...process.env, REVIEW_TIER: 'light' } }).toString();
+  assert.equal(JSON.parse(out).tier, 'deep');
 });

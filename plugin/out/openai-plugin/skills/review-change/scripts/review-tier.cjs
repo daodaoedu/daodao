@@ -12,6 +12,7 @@ const TIERS = ['light', 'standard', 'deep'];
 // 路徑切成 token 後，任一 token 以這些字開頭就是高風險
 const DEEP_TOKEN_PREFIXES = [
   'authent', 'authoriz', 'oauth', 'login', 'password', 'credential', 'secret', 'jwt', 'cookie', 'session',
+  'token', 'security', 'crypto', 'encrypt', 'tenant', 'webhook', 'admin',
   'permission', 'acl', 'rbac', 'role', 'polic', 'guard', 'middleware', 'privacy', 'visibility',
   'payment', 'billing', 'invoice', 'checkout', 'refund', 'stripe',
   'migrat', 'schema',
@@ -22,7 +23,7 @@ const DEEP_TOKENS = ['auth'];
 
 // 改了會讓 agent 行為改變的 Markdown，不算「文件」
 const AGENT_INSTRUCTION = /(^|\/)(CLAUDE|AGENTS|REVIEW|SKILL)\.md$|^(plugin\/skills|\.claude|\.agents|\.codex)\//;
-const LIGHT_FILE = /\.(mdx?|txt|png|jpe?g|gif|svg|webp|ico)$/i;
+const LIGHT_FILE = /\.(mdx?|png|jpe?g|gif|svg|webp|ico)$/i;
 const LIGHT_DIR = /(^|\/)(docs|locales?|i18n)\//;
 
 function tokens(path) {
@@ -43,6 +44,7 @@ function deepReason(path) {
 
 function isLight(path) {
   if (AGENT_INSTRUCTION.test(path)) return false;
+  // .txt 只在 docs／locales 底下算文件：requirements.txt 這類是套件清單
   return LIGHT_FILE.test(path) || (LIGHT_DIR.test(path) && !/\.(c?js|mjs|tsx?|py|sh)$/.test(path));
 }
 
@@ -86,7 +88,8 @@ module.exports = { classify, parseNumstat, DEEP_LINES };
 
 if (require.main === module) {
   const i = process.argv.indexOf('--force');
-  const force = i > -1 ? process.argv[i + 1] : process.env.REVIEW_TIER || undefined;
+  // 只認明確的 --force，不讀環境變數：shell 殘留的變數會悄悄降級
+  const force = i > -1 ? process.argv[i + 1] : undefined;
   let input = '';
   process.stdin.on('data', d => (input += d));
   process.stdin.on('end', () => {

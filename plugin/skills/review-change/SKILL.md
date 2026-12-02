@@ -144,17 +144,19 @@ git diff "$_MERGE_BASE..$_REVIEW_HEAD" --stat
 ```bash
 _TIER_JSON=$(git diff --numstat "$_MERGE_BASE..$_REVIEW_HEAD" | node "<本 skill 目錄>/scripts/review-tier.cjs")
 echo "$_TIER_JSON"
-_REVIEW_TIER=$(printf '%s' "$_TIER_JSON" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).tier))')
+_REVIEW_TIER=$(printf '%s' "$_TIER_JSON" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).tier))' 2>/dev/null)
+# 腳本失敗或輸出空白時不能變成「不跑引擎」，往高算
+case "$_REVIEW_TIER" in light|standard|deep) ;; *) echo "等級判斷失敗，改用 deep" >&2; _REVIEW_TIER=deep ;; esac
 ```
 
 | 等級 | 觸發條件 | 要跑的引擎 |
 |---|---|---|
-| `light` | 只動文件、文案（`*.md`、`docs/`、`locales/`、`i18n/`）或圖片；`SKILL.md`、`AGENTS.md`、`CLAUDE.md`、`REVIEW.md` 與 `plugin/skills/`、`.claude/` 等 agent 指令不算文件 | 不跑外部引擎：目前的 AI 自己讀完整 diff，對照意圖與 REVIEW.md 查一次，再跑目標 repo 既有的 lint／測試 |
+| `light` | 只動文件、文案（`*.md`、`docs/`、`locales/`、`i18n/` 底下的非程式檔）或圖片；`SKILL.md`、`AGENTS.md`、`CLAUDE.md`、`REVIEW.md` 與 `plugin/skills/`、`.claude/` 等 agent 指令不算文件 | 不跑外部引擎：目前的 AI 自己讀完整 diff，對照意圖與 REVIEW.md 查一次，再跑目標 repo 既有的 lint／測試 |
 | `standard` | 其他一般程式或設定 | 只跑 Codex（步驟 2）：唯一能讀整個 repo、看得到 diff 外呼叫端的引擎，以 ChatGPT 登入計費、不按次另收。整條鏈失敗時改跑 Claude（步驟 5），並由 AI 用 `git grep` 補查跨檔契約 |
-| `deep` | 新舊路徑碰到資料庫／migration／schema、權限／登入／session／cookie、金流、隱私／可見性、middleware／guard、CI（`.github/workflows`、`.github/scripts`）、`.sql`，或一次共改超過 1000 行 | 四引擎全跑（步驟 2～5） |
+| `deep` | 新舊路徑碰到資料庫／migration／schema、權限／登入／session／cookie／token、加密、租戶、admin、webhook、金流、隱私／可見性、middleware／guard、CI（`.github/workflows`、`.github/scripts`）、`.sql`，或一次共改超過 1000 行 | 四引擎全跑（步驟 2～5） |
 
 - 腳本判斷不出來（找不到變更）時往高算成 `standard`；AI 讀 diff 時發現腳本漏判的高風險內容（例如在一般檔案裡刪掉權限檢查、改交易邊界、批次刪資料），自行升級並寫下原因。
-- 只能由使用者降級：使用者明講「這次跑四個」或「不用跑引擎」時，用 `REVIEW_TIER=<等級>` 或 `--force <等級>` 覆寫並記錄是使用者指定。AI 不得為了省時間自行降級。
+- 只能由使用者降級：使用者明講「這次跑四個」或「不用跑引擎」時，在上面的指令加 `--force <等級>` 覆寫並記錄是使用者指定（腳本不讀環境變數，避免 shell 殘留的設定悄悄降級）。AI 不得為了省時間自行降級。
 - 報告開頭寫等級、觸發理由與實際跑的引擎。沒跑的引擎是依分級省略，不是覆蓋缺口，也不能寫成「四引擎通過」。
 
 ## 接下來
