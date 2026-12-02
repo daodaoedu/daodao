@@ -55,6 +55,9 @@ jobs:
       - name: Product verification harness contracts
         run: node --test plugin/skills/verify-product/scripts/__tests__/*.test.cjs
 
+      - name: Review risk tier classifier
+        run: node --test plugin/skills/review-change/scripts/__tests__/*.test.cjs
+
       - name: Plugin artifacts in sync with canonical skills
         run: |
           corepack enable
