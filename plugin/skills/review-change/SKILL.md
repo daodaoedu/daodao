@@ -1,6 +1,6 @@
 ---
 name: review-change
-description: 由 AI 查核 branch 變更，依變更風險決定跑幾個 review 引擎，查證 findings、自審並在授權範圍修正後交人審核。
+description: 由 AI 查核 branch 變更，依變更風險決定跑幾個 review 引擎，查證 findings、自審並在授權範圍修正後交人審核。使用於「review 一下」「code review」「push 前檢查」「幫我看這個 branch」，或 push 前回答「要 review」時。PR 上已有的 CI／reviewer 留言改用 collect-pr-feedback；只跑 lint／格式檢查改用 check-commit。
 ---
 
 # Code Review

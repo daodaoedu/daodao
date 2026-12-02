@@ -9,8 +9,8 @@
 | 狀態 | 項目數 |
 |---|---|
 | 已採用 | 39 |
-| 部分採用 | 30 |
-| 未採用 | 21 |
+| 部分採用 | 32 |
+| 未採用 | 19 |
 | 不適用 | 2 |
 | 合計 | 92 |
 
@@ -30,7 +30,7 @@
 | poteto-mode（路由） | 依請求類型分派到對應 playbook，搭配精簡回覆、刻意派 subagent、實證後才交付 | 部分採用 | `AGENTS.md`「流程入口」表依情況分派到 skill；`plugin/skills/develop/references/phases/dev.md` 第 3 步依類型分流。缺：單一入口自動判斷類型，也沒有全域的回覆風格規範 | #411 |
 | poteto-help | 協助挑選 skill、playbook 或 principle | 部分採用 | `docs/development-skills-and-workflow.md` 入口總表、`plugin/README.md`。只是靜態文件，沒有互動式指引 | — |
 | setup-pstack | 依角色設定使用的模型與推理預算 | 部分採用 | `docs/automation/agent-budget-policy.md` 依任務類型指派模型；`plugin/skills/review-change/references/engines.md` 有各引擎模型、fallback 鏈與 effort。缺：可偵測可用模型的設定工具 | — |
-| bug-fix playbook | 先重現並留下修正前證據，失敗測試先 commit，修在源頭，被推翻的假設一併 revert | 已採用 | `plugin/skills/develop/references/phases/dev.md` 第 3 步 `fix`；`start.md` 驗收契約第一條 `REPRO-01` | #411、#417 |
+| bug-fix playbook | 先重現並留下修正前證據，失敗測試先 commit，修在源頭，被推翻的假設一併 revert | 已採用 | `plugin/skills/develop/references/phases/dev.md` 第 3 步 `fix`；`start.md` 驗收契約第一條 `REPRO-01`；重現的完成條件、最小重現、修前列 3～5 個可推翻假設、debug log 標記與清除 | #411、#417、本 PR |
 | refactoring playbook | 改結構前先釘住行為基準，先刪死碼再重整，行為不變 | 已採用 | `dev.md` 第 3 步 `refactor`（rect-probe、characterization test、先刪死碼與單一呼叫者 wrapper 並單獨 commit） | #411 |
 | perf-issue playbook | 先量基準，每個修正都對應一次量測，不靠讀程式碼猜瓶頸 | 已採用 | `dev.md` 第 3 步 `perf`（先寫要宣稱的那句話、`perf-before.json`、A／B 交錯至少 5 次、結論只有四種） | — |
 | feature playbook | 先跑 how，再用 architect 平行探索設計，委派實作後驗證 | 部分採用 | develop start → dev → verify 全流程。缺：實作前的 how 步驟，也沒有平行探索多個設計 | — |
@@ -47,7 +47,7 @@
 | orchestrate playbook | 一個協調者管理多日、多 PR、大量 subagent 的長期專案 | 未採用 | `plugin/skills/develop/references/parallel-dev.md` 只寫 2–3 個並行任務的約定，沒有協調者角色 | — |
 | hillclimb playbook | 針對單一指標持續迭代改善 | 未採用 | 沒找到；`docs/automation/review-false-positive-research.md` 有 precision／recall 目標，但沒有迭代流程 | — |
 | worktree-cleanup playbook | 先快照與稽核磁碟用量，用 `worktree-audit.sh` 判斷可清的 worktree 再清理 | 已採用 | `bin/pipeline/worktree-audit.ts`（唯讀稽核共用／複製／損壞的 checkout 與孤兒 metadata，列出沒有 checkout 的任務資料夾）；`cleanup.md` 第 2 步移除前先跑。磁碟用量快照未做 | #426 |
-| authoring-a-skill playbook | 修改 skill 都走驗證：frontmatter、引用檔案存在、跨 skill 連結可解析 | 已採用 | `plugin/scripts/build.ts`（`pnpm plugin:build`／`plugin:check`，含產物死連結檢查）；正本與產物分離規則寫在 `AGENTS.md` | #418 |
+| authoring-a-skill playbook | 修改 skill 都走驗證：frontmatter、引用檔案存在、跨 skill 連結可解析 | 已採用 | `plugin/scripts/build.ts`（`pnpm plugin:build`／`plugin:check`，含產物死連結檢查）；正本與產物分離規則寫在 `AGENTS.md`；寫法（只留會改變決策的句子、指到腳本不重述、委派其他 skill 用連結）見 `prevent-repeat-failures/references/skill-writing.md` | #418、本 PR |
 | arena | 平行產生 N 個候選，挑一個當基底，再把其他候選的優點移植進來 | 未採用 | 沒找到 | — |
 | prototype playbook | 拋棄式原型用來做設計決策 | 未採用 | POC 由設計端提供，`poc-compare.md` 只做比對；沒有工程端的拋棄式原型流程 | — |
 | swarm | 平行派出 N 個 worker，收齊後彙整成一份報告 | 部分採用 | `parallel-dev.md` 允許對機械子步驟 fan out subagent；review-change 四引擎平行執行並產出覆蓋表。缺：通用的分片、彙整與報告格式 | #415 |
@@ -68,8 +68,8 @@
 | create-formal-verification-skill | 對 bug 代價最高、測試又碰不到的地方產生形式驗證 skill | 未採用 | 沒找到 TLA+／model checking | — |
 | maintain-formal-verification-skill | 程式改了之後同步更新形式模型 | 未採用 | 前一項沒有，這項也就沒有 | — |
 | statechart | 用 TLA+ 檢查狀態機，畫成 Mermaid，回報走到違規狀態的最短路徑 | 未採用 | 只有 `docs/automation/dual-subscription-development-workflow.md` 第 507 行一張說明用的 stateDiagram，沒有做檢查 | — |
-| runtime-forensics playbook | 對執行中的程序加儀器取得 CPU／heap 訊號再診斷，不從原始碼推論 | 未採用 | 沒找到 | — |
-| trace-forensics playbook | 從已存在的 trace／profile 檔案診斷 | 未採用 | 沒找到（`plugin/hooks/import-agent-trace.py` 是 agent 寫檔紀錄，用途不同） | — |
+| runtime-forensics playbook | 對執行中的程序加儀器取得 CPU／heap 訊號再診斷，不從原始碼推論 | 部分採用 | `dev.md` 第 3 步 `fix`：原因從現場紀錄推、不從原始碼猜，假設要有帶標記 log 或改動前後對照才算確認，並對回 file:line。缺：CPU／heap profile 的擷取方法 | 本 PR |
+| trace-forensics playbook | 從已存在的 trace／profile 檔案診斷 | 部分採用 | `dev.md` 第 3 步 `fix`：既有 log／console／network 當固定資料讀，大份紀錄交 subagent 縮減，只有一份紀錄時只算「最強假設」。缺：把 trace／profile 轉成可查詢格式的工具（`plugin/hooks/import-agent-trace.py` 是 agent 寫檔紀錄，用途不同） | 本 PR |
 | eval playbook／「Test a skill change blind」 | 盲測 skill 的改動：受測模型看不到評分標準，與基準版本比較 | 部分採用 | `scripts/skill-evals/`（不讓模型看到 rubric、用隔離 workspace、分數根據獨立擷取的 trace）、`.github/workflows/skill-evals.yml`。CI 只測 scorer、不跑模型；`prevent-repeat-failures/references/skill-validation.md`已補新舊比較、匿名評審與trace核對的必做流程，真實client比較成效仍須逐案驗證 | — |
 | 指南：先講好完成條件 | 在開工前用可通過／可失敗的條件定義「完成」 | 已採用 | `start.md` 1.5 驗收契約、每個 phase 檔的「完成條件」、`plugin/templates/central-issue.md` 的 AC | — |
 | 指南：平行工作各用各的工作區 | 平行任務各自隔離，不共用同一個 worktree | 已採用 | `plugin/skills/develop/SKILL.md`（`worktrees/<n>-<slug>/`）、`clone-mode.md`、`parallel-dev.md` 的 port offset | — |
@@ -164,7 +164,7 @@
 | 7 | ~~migrate-callers-then-delete-legacy-apis~~（已做） | #411 改名時已這樣做（不留轉介 skill），但沒寫成規則；寫進 develop `refactor` 分支，避免之後留下轉介或舊 API | S |
 | 8 | ~~in-your-own-words：動工前重述目標~~（已做） | 開發前先用一句話確認對象、環境與交付形式，目前沒寫進 develop 流程；寫進 `start.md`，重述與 issue 不一致時先問 | S |
 | 9 | ~~comment-sicko、no-comments：註解審查~~（no-comments 已做在 check-commit；獨立 agent 未做） | review-change 四引擎的焦點都不看註解品質（敘述式註解、註解掉的程式、workaround 說明）；在 review 焦點或 check-commit 加一條 | S |
-| 10 | runtime-forensics、trace-forensics：線上問題追查（未採用） | report-bug 會查 `git log`／`git blame`，但沒有看 log 與執行紀錄的固定方法；依 dev／prod 問題的頻率決定要不要做 | M |
+| 10 | runtime-forensics、trace-forensics：線上問題追查（部分採用；fix 讀現場紀錄與假設確認已寫進 `dev.md`，profile 擷取與 trace 工具未做） | report-bug 會查 `git log`／`git blame`，但沒有看 log 與執行紀錄的固定方法；依 dev／prod 問題的頻率決定要不要做 | M |
 
 ### 3.2 部分採用、現況夠用（26 項）
 
