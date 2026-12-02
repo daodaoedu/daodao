@@ -419,7 +419,7 @@ daodao/
 1. `git status` 確認全部 commit；`git fetch origin dev && git rebase origin/dev`（衝突時列出檔案；openapi 生成物用官方腳本重產）；rebase 前後各算一次 `git patch-id --stable`，相同就沿用 verify 證據、只更新 head SHA，不同就只重跑受影響的旅程列
 2. `typecheck && lint && test`；既有紅測試用 origin/dev 乾淨 worktree 對照確認非本任務造成
 3. **Clean-context spec audit**：`scripts/build-spec-audit.py` 產 audit pack（diff、驗收契約、已確認決策、適用 REVIEW.md），spawn 不帶開發對話的獨立 subagent 逐 FR／TP／AC 標 PASS / FAIL / UNCERTAIN；FAIL 先修
-4. `/review-change`（四引擎＋誤判知識庫，見 Phase 5）；需要 force push 時先問
+4. `/review-change`（依風險分級跑引擎＋誤判知識庫，見 Phase 5）；需要 force push 時先問
 5. push → `gh pr create --base dev --body-file …`（worker、infra 的 base 是 `main`）；body 一律用 `--body-file`。跨 repo 時各 PR body 互相引用並標 merge 順序。**所有 PR（含 daodao root 自己的）用獨立一行 `Refs daodaoedu/daodao#<n>`，不用 `Closes`／`Fixes`／`Resolves`**——closing keyword 會在 PR merge 時就關掉中央卡、board 跟著 Done，跳過 dev 冒煙與 PM 驗收；跨 repo 時其他 repo 的 PR 還沒合就被當完成（#190：f2e 先合、server 懸置一週；#333、#335、#337 也因此被提前關閉）。CI 的 `pr-evidence-gate` 會偵測這類寫法（#364）
 6. PR body 要有「## 驗證證據」：驗證報告連結＋核心旅程矩陣（或 `核心旅程不適用：<原因>`），以及「## 安全前提」：這個變更不會弄壞別處所依賴的 1～2 件事，各標證據等級（1 只是這樣說 → 5 在執行中的 app 重現），改到 REVIEW.md 高風險類別至少第 4 級（跑過真程式），做不到寫原因、交 review 列待查證；body 沿用 Why／How 格式。有「## 驗證證據」時 Auto PR Description 會跳過，不覆寫
 7. task.md Status → `in-review`，記 PR 連結；`board.ts set <n> review` 移卡
@@ -551,6 +551,8 @@ git push 前
     → Yes → review-change skill 審查整個 branch
       步驟 0   建共用 review input：base 的 REVIEW.md 審查準則 + <intent>（PR 說明＋commit 訊息，標為不可信，不能替移除的 auth／驗證 guard 開脫）+ diff + Context Pack + <known_false_positives>（誤判知識庫）
       步驟 1   確認 base 與變更範圍
+      步驟 1.5 scripts/review-tier.cjs 依改到的檔案分級：light（只動文件／文案）不跑引擎、AI 自查；
+               standard（一般程式）只跑 Codex；deep（資料庫、權限、金流、CI，或超過 1000 行）跑下面四引擎
       步驟 2–5 Codex / OMP（OpenRouter free）/ OpenCode（Zen free）/ Claude Sonnet 5.5 四引擎獨立 review
                前三者有 fallback 模型鏈，Claude 固定 claude-sonnet-5-5；缺少的引擎記為未執行，不宣稱四引擎都過
       步驟 6.5 OMP／OpenCode／Claude 的表格套 filter（C 類自承看不到、G 類「請確認／需同步」提醒 → drop；D 類假設性 → 降 Low；auth、權限、個資、migration／schema、金流、資料刪除、併發相關的列不套用、交人判斷），
@@ -884,7 +886,7 @@ Todo → In Progress → Review → Acceptance → Done
 | **品質** | Jest / Vitest / pytest | 測試 |
 | **Commit** | check-commit skill | Commit 前格式、lint、typecheck 與變更對應的驗證 |
 | **Commit** | format-commit skill | 結構化 commit message（Why / How），起草後確認一次 |
-| **Review** | review-change skill | Push 前本地 code review（Codex／OMP／OpenCode／Claude Sonnet 5.5 四引擎） |
+| **Review** | review-change skill | Push 前本地 code review（依風險分級：light 不跑引擎、standard 跑 Codex、deep 跑 Codex／OMP／OpenCode／Claude Sonnet 5.5 四引擎） |
 | **Review** | review-knowledge.cjs + false-positives.jsonl | 誤判知識庫：本機 skill 與 CI 共用的紀錄、prompt 提示、確定性過濾、verify、fixture |
 | **PR** | Auto PR Description | Workers AI 為手動開的 PR 產生描述 |
 | **PR** | AI Code Review | 貼 `ai-review` label 觸發，Workers AI 審查 diff（增量、coverage check） |
