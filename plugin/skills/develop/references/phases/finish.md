@@ -13,7 +13,7 @@
 對每個有變更的 repo（在任務資料夾內的 worktree 執行）：
 
 1. 確認全部 commit：`git status`
-2. 同步 dev：`git fetch origin dev && git rebase origin/dev`（衝突時列出檔案協助解決）。rebase 前後各算一次 patch-id，判斷 verify 的證據還算不算數：
+2. 同步 dev：`git fetch origin dev && git rebase origin/dev`（衝突時列出檔案協助解決）。沿用既有 PR 的分支（start 1.1a 第 4 步）改用 `git merge origin/dev`，不 rebase，避免改寫原作者已推的 commit 而必須 force push。rebase 前後各算一次 patch-id，判斷 verify 的證據還算不算數：
    ```bash
    git diff "$(git merge-base origin/dev HEAD)" HEAD | git patch-id --stable | cut -d' ' -f1
    ```
@@ -66,7 +66,7 @@ gh pr create --base dev \
   --body-file "$TASK/notes/pr-body-<repo>.md"
 ```
 
-- **沿用既有 PR 時不跑 `gh pr create`**（見 start 1.1a 第 4 步）：push 到原分支後用 `gh pr edit <pr> --title ... --body-file "$TASK/notes/pr-body-<repo>.md"` 換成正式標題與 body（同樣要過發 PR 閘門），PR 是 draft 就 `gh pr ready <pr>`；原作者的 commit 保留，不 force push
+- **沿用既有 PR 時不跑 `gh pr create`**（見 start 1.1a 第 4 步）：**先** `gh pr edit <pr> --title ... --body-file "$TASK/notes/pr-body-<repo>.md"` 換成正式標題與 body（同樣要過發 PR 閘門；POC 原本的 body 過不了閘門，先 push 會被 `pre-pr-gate.sh` 依既有 body 擋下），**再** push 到原分支，PR 是 draft 就 `gh pr ready <pr>`；原作者的 commit 保留，不 force push
 - **base 是 `dev`**（main 只收 dev/hotfix/release）；daodao-worker、daodao-infra 沒有 `dev`，base 用 `main`，步驟 2 的 rebase 也改對 `origin/main`
 - PR body 用獨立一行 `Refs daodaoedu/daodao#<n>` 引用中央 issue（root 與 sub-repo 都寫完整 `owner/repo#n`，`board.ts audit` 靠這行認定實作 PR）。**不要寫 `Closes`／`Fixes`／`Resolves`（含過去式、加冒號、接 issue URL）**：PR merge 時 GitHub 會自動關中央 issue，board 內建 `Item closed → Done` 把卡移到 Done，跳過 dev 冒煙與 PM 驗收（#333、#335、#337 就這樣被關）。中央卡只由 PM 驗收通過（或 `acceptance:engineering` 卡由 verify-deploy 冒煙通過）後關閉。CI 的 `pr-evidence-gate` 會偵測這類寫法並報錯
 - **PR body 必須有「## 驗證證據」區塊**：驗證報告連結 + 核心旅程矩陣（證據欄可省）。沒有寫入路徑的任務把 task.md 那行 `核心旅程不適用：<原因>` 原樣放進來。CI 的 `pr-evidence-gate` 會讀這段（模式看 repo variable `PR_EVIDENCE_GATE_MODE`：daodao-f2e、daodao-server 為 `block` 且是 dev 的 required check，其餘 repo 未設定＝warn）；本機 `pre-pr-gate.sh` 也會擋。body 一律用 `--body-file`，不要 `--body "..."`（會產生字面 `\n`）

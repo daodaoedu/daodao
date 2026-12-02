@@ -26,8 +26,9 @@
    - `git worktree list`（在 `projects/<repo>` 內）→ 已有任務在做同一個 repo 時，比對雙方 scope 是否碰同一片檔案
    - `gh pr list --repo daodaoedu/<repo> --base dev --state open` → 有 open PR 改到同區域時，在 task.md 備註標注，實作時避開或先等它 merge
 3. 發現高重疊 → 停下來問使用者：等待、換順序做、還是接受 conflict 風險
-4. **這張 issue 已經有 PR（常見是 PM 的 POC PR）→ 預設沿用**：對每個目標 repo 查 `gh pr list --repo daodaoedu/<repo> --state open --search "<n> in:body"`，再對照 issue 留言與使用者給的分支連結。找到同 repo（`isCrossRepository=false`）的 open PR 時，1.3 改掛那條分支、在上面接著 commit，finish 時更新這個 PR，不另開新 PR；分支名稱沿用原本的，不改成 `feat/<slug>`，task.md 記下沿用的 PR 與原本的 head SHA。
-   - 只在下列情況改開新 PR：base 不是 `dev`、與 `origin/dev` 衝突大到要整個重寫、PR 是 fork 來的且不能 push，或 PR 作者／使用者要求保留 POC 對照。理由寫進 task.md。
+4. **這張 issue 已經有 PR（常見是 PM 的 POC PR）→ 預設沿用**：對每個目標 repo 查 `gh pr list --repo daodaoedu/<repo> --state open --search "<n> in:body" --json number,title,author,baseRefName,headRefName,isCrossRepository,body`，再對照 issue 留言與使用者給的分支連結。只認 body 有 `daodaoedu/daodao#<n>`／`issues/<n>`，或使用者、issue 留言明確指向的 PR；只是內文提到 `#<n>` 的其他 PR 不算。符合且是同 repo（`isCrossRepository=false`）的 open PR 時，1.3 改掛那條分支、在上面接著 commit，finish 時更新這個 PR，不另開新 PR；分支名稱沿用原本的，不改成 `feat/<slug>`，task.md 記下沿用的 PR 與原本的 head SHA。
+   - PR 作者不是 PM（`peggy1213-create`）也不是使用者本人時，先問使用者能不能在對方分支上接著 commit。
+   - 只在下列情況改開新 PR：base 不是該 repo 的整合分支（`dev`；daodao-worker、daodao-infra 是 `main`）、與整合分支衝突大到要整個重寫、PR 是 fork 來的且不能 push，或 PR 作者／使用者要求保留 POC 對照。理由寫進 task.md。
    - 改開新 PR 時，新 PR merge 後在原 PR 留言附上取代它的 PR 連結並關閉（2026-12-02 一次清了 7 個被取代、卻沒人關的 POC PR）。
 
 ### 1.2 選擇隔離模式
@@ -51,13 +52,15 @@ git fetch origin dev
 git worktree add "$TASK/<repo>" -b feat/<slug> origin/dev
 ```
 
-沿用既有 PR（見 1.1a 第 4 步）時改成掛那條分支，再把最新 dev merge 進來（不 rebase、不 force push，避免改寫作者已推的 commit）：
+沿用既有 PR（見 1.1a 第 4 步）時改成掛那條分支，再把最新 dev merge 進來（不 rebase、不 force push，避免改寫作者已推的 commit；finish 同步時也一樣用 merge）：
 
 ```bash
 git fetch origin dev <pr-branch>
-git worktree add "$TASK/<repo>" -b <pr-branch> origin/<pr-branch>
+git worktree add --track -b <pr-branch> "$TASK/<repo>" origin/<pr-branch>
 git -C "$TASK/<repo>" merge origin/dev
 ```
+
+本機已有同名分支時 `worktree add -b` 會失敗：先 `git worktree list` 確認沒有別的任務掛著它，再確認本機分支沒有 origin 以外的 commit（`git log origin/<pr-branch>..<pr-branch>` 為空），才改用 `git worktree add "$TASK/<repo>" <pr-branch>` 掛上並 `git -C "$TASK/<repo>" merge --ff-only origin/<pr-branch>`。
 
 注意：
 - 明確從 `origin/dev` 建立任務分支，不使用來源工作目錄的 `HEAD`（daodao-worker、daodao-infra 沒有 `dev`，上面的 `dev` 都換成 `main`）；有未合併任務依賴時，依「平行開發約定」指定依賴分支。
