@@ -28,9 +28,9 @@ jobs:
           if [[ "$HEAD" == auto/* ]] || [[ "$TITLE" == \[auto\]* ]] || echo "$LABELS" | grep -q '"code-review"' \
              || printf '%s\n' "$BODY" | grep -q '^## 驗證證據'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
-          # 作者已自行填寫描述就不覆寫：去掉 PR template 的 HTML 註解與兩個標題後仍有內容，即視為已填
+          # 作者已自行填寫描述就不覆寫：去掉 PR template 的 HTML 註解與標題後仍有內容，即視為已填
           elif printf '%s' "$BODY" | perl -0pe 's/<!--.*?-->//gs' \
-               | grep -vE '^[[:space:]]*## (Why is this necessary\?|How does it address\?)[[:space:]]*$' \
+               | grep -vE '^[[:space:]]*## (Why is this necessary\?|How does it address\?|風險與回復)[[:space:]]*$' \
                | grep -q '[^[:space:]]'; then
             echo "skip=true" >> "$GITHUB_OUTPUT"
           else
@@ -176,6 +176,11 @@ jobs:
 
           printf '%s\n' "$TITLE" > "$RUNNER_TEMP/pr-title.txt"
           printf '%s\n' "$BODY" > "$RUNNER_TEMP/pr-body.md"
+          # 保留 PR template 的「風險與回復」欄位給作者填，AI 產生的描述不涵蓋這段
+          if [ -f .github/pull_request_template.md ]; then
+            printf '\n' >> "$RUNNER_TEMP/pr-body.md"
+            awk '/^## 風險與回復/{found=1} found' .github/pull_request_template.md >> "$RUNNER_TEMP/pr-body.md"
+          fi
           echo "normalized=true" >> "$GITHUB_OUTPUT"
           echo "✅ Title: $TITLE"
 
