@@ -26,6 +26,9 @@
    - `git worktree list`（在 `projects/<repo>` 內）→ 已有任務在做同一個 repo 時，比對雙方 scope 是否碰同一片檔案
    - `gh pr list --repo daodaoedu/<repo> --base dev --state open` → 有 open PR 改到同區域時，在 task.md 備註標注，實作時避開或先等它 merge
 3. 發現高重疊 → 停下來問使用者：等待、換順序做、還是接受 conflict 風險
+4. **這張 issue 已經有 PR（常見是 PM 的 POC PR）→ 預設沿用**：對每個目標 repo 查 `gh pr list --repo daodaoedu/<repo> --state open --search "<n> in:body"`，再對照 issue 留言與使用者給的分支連結。找到同 repo（`isCrossRepository=false`）的 open PR 時，1.3 改掛那條分支、在上面接著 commit，finish 時更新這個 PR，不另開新 PR；分支名稱沿用原本的，不改成 `feat/<slug>`，task.md 記下沿用的 PR 與原本的 head SHA。
+   - 只在下列情況改開新 PR：base 不是 `dev`、與 `origin/dev` 衝突大到要整個重寫、PR 是 fork 來的且不能 push，或 PR 作者／使用者要求保留 POC 對照。理由寫進 task.md。
+   - 改開新 PR 時，新 PR merge 後在原 PR 留言附上取代它的 PR 連結並關閉（2026-12-02 一次清了 7 個被取代、卻沒人關的 POC PR）。
 
 ### 1.2 選擇隔離模式
 
@@ -46,6 +49,14 @@ mkdir -p "$TASK"
 cd "$ROOT/projects/<repo>"
 git fetch origin dev
 git worktree add "$TASK/<repo>" -b feat/<slug> origin/dev
+```
+
+沿用既有 PR（見 1.1a 第 4 步）時改成掛那條分支，再把最新 dev merge 進來（不 rebase、不 force push，避免改寫作者已推的 commit）：
+
+```bash
+git fetch origin dev <pr-branch>
+git worktree add "$TASK/<repo>" -b <pr-branch> origin/<pr-branch>
+git -C "$TASK/<repo>" merge origin/dev
 ```
 
 注意：
