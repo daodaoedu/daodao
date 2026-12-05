@@ -1,0 +1,5 @@
+# Original identifier layout, synthetic conditions
+
+These minimal fixtures preserve #576 original27FR/38TP identifiers, grouped table shape, TP→FR edges and explicit engineering-only row classification. All requirement/TP condition text is synthetic. They are parser/security fixtures, not the original full specification and not product acceptance evidence. The canonical document URL is the existing source identity, not a claim this synthetic body was read from Google. Test metadata explicitly says fixture revision.
+
+Two original red regression runs used a notes-only copy of the normative source excerpts. That copy and its hashes remain in notes/evidence/private-original-regression-*; fixture minimization changed those test input bytes before final green, so the red/green logs must not be represented as byte-identical fixture runs. Real original source CLI integration uses the complete privately retained native/Markdown snapshot under notes/source-readback and notes/evidence, never these synthetic conditions.
