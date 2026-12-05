@@ -62,7 +62,7 @@ git submodule update --remote
 | `/develop` | issue 隔離開發：worktrees/<n>-<slug>/ + task.md，start → dev → verify → finish → cleanup |
 | `/check-commit` | Commit 前自動品質檢查與修復 |
 | `/format-commit` | 結構化 commit message（Why / How） |
-| `/review-change` | Push 前本地 code review（依變更風險分級：文件不跑引擎、一般變更跑 Codex、高風險跑四引擎；查證為誤判的 finding 記進誤判知識庫） |
+| `/review-change` | Push 前本地 code review（依變更風險分級：文件不跑引擎、一般變更跑 Codex、高風險跑三引擎；查證為誤判的 finding 記進誤判知識庫） |
 | `/collect-pr-feedback` | 收集 PR 上所有 review 回饋（含收割 `/fp` 回覆進誤判知識庫） |
 | `/verify-deploy` | merge 後查核部署、dev 冒煙，移卡交 PM 驗收 |
 | `/test-acceptance` | PM 驗收：照請驗收留言在 dev 實測、截圖，回報 pass／fail |

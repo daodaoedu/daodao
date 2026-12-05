@@ -73,7 +73,7 @@
 ### 對我們的做法
 
 - 保留關鍵字過濾當第一層（零成本、確定性），**加第二層 precision pass**：另一次 Workers AI call，輸入＝diff＋findings 表格＋知識庫 known-FP 範例，輸出＝每列 keep/drop＋理由；**不給它第一段的推理文字**，只給結論。
-- 本機四引擎已天然跨模型家族，步驟 7–8 改 Refute-or-Promote 式：單引擎獨報的 High 交另一家族引擎專門**反駁**，而不是「請使用者確認」。
+- 本機三引擎（Codex、OMP、Claude）已天然跨模型家族，步驟 7–8 改 Refute-or-Promote 式：單引擎獨報的 High 交另一家族引擎專門**反駁**，而不是「請使用者確認」。
 - 判準是**證據**（path:line 存不存在、測試過不過），不是票數——今天 D 類 storage migration 假設風險 OMP 與 CI 都報，兩模型同意仍是誤判。
 
 ## 落地順序
@@ -85,7 +85,7 @@
 | 2b | Spec Drafter：S 卡缺 spec 時 Actions + Workers AI 自動起草最小 OpenSpec → PR | [spec-drafter-spike.md](../archive/automation/spec-drafter-spike.md) 驗證可行 | 一張 M 卡 | [#170](https://github.com/daodaoedu/daodao/issues/170) Todo |
 | 3 | 第二段 precision pass（另一次 call，看不到第一段推理） | G-Research 兩段式、OpenCodeReview Independent Reflection、CoVe | 改 workflow，一張卡；先用 jsonl sample 當 eval | 待開卡 |
 | 4 | 👎／`/fp` 自動收割進 `review-evals.ts` 週報，加樣態比例 | CodeRabbit Learnings、arXiv 2607.03316 | 半天 | 待開卡 |
-| 5 | 本機四引擎改對抗式：單引擎 High 交跨家族引擎反駁 | Refute-or-Promote | 改 skill 步驟 7–8 | 待開卡 |
+| 5 | 本機三引擎改對抗式：單引擎 High 交跨家族引擎反駁 | Refute-or-Promote | 改 skill 步驟 7–8 | 待開卡 |
 
 ## 衡量
 

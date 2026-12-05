@@ -48,16 +48,16 @@ weekly row 將誤寫為零；這種零值不得解讀為「沒有 findings」。
 ## 待辦：免費 reviewer 模型同場評測
 
 目前的本機 reviewer 預設只代表「已測試可用」，尚未經足以證明最佳的
-重複同場評測：OMP 使用 `openrouter/poolside/laguna-s-2.1:free`，OpenCode
-使用 `opencode/hy3-free`；Codex CLI 的目前預設模型作為品質基準，不列入
-免費模型排名。
+重複同場評測：OMP 的現行模型鏈見 `review-change` 的 `references/engines.md`；
+Codex CLI 的目前預設模型作為品質基準，不列入免費模型排名。OpenCode 已於
+2026-12-05 移出 review（權限全拒時仍讀檔、執行指令），不再列入評測。
 
-- [ ] 評測開始時保存 OpenRouter 與 OpenCode Zen 的即時免費模型清單，排除已下架、付費或浮動 alias。
+- [ ] 評測開始時保存 OpenRouter 的即時免費模型清單，排除已下架、付費或浮動 alias。
 - [ ] 所有候選共用同一份 committed diff 與 Context Pack；每個 fixture 先 warm-up 一次，再正式執行至少五次。
 - [ ] 覆蓋 seeded finding、decoy、clean 與截斷邊界案例，並以真實 PR patch 補充驗證。
 - [ ] 記錄 finding recall、precision、clean pass、schema 解析成功率、timeout／錯誤率、p50／p95 延遲與多次輸出穩定性。
 - [ ] 主模型硬門檻為 5/5 可解析且不 timeout；clean fixture 不得產生 High／Medium 誤報，也不得捏造 diff／Context Pack 外的事實。
-- [ ] 將完整結果與選型理由寫回本文件後，才調整 `review-change` skill 的 OMP／OpenCode 預設模型。
+- [ ] 將完整結果與選型理由寫回本文件後，才調整 `review-change` skill 的 OMP 預設模型。
 
 ## AI Review 接受率（weekly）<!-- review-evals -->
 

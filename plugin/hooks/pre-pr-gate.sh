@@ -30,7 +30,7 @@ hook_normalize_input
 
 # jq 不在時不能默默放行：粗略比對 payload，看起來是在發 PR 就擋下並說明原因（fail closed）
 if ! jq --version >/dev/null 2>&1; then
-  if  printf '%s' "$HOOK_RAW" | grep -qE 'gh[[:space:]]+pr[[:space:]]+create'; then
+  if grep -qE 'gh[[:space:]]+pr[[:space:]]+create' <<<"$HOOK_RAW"; then
     echo "❌ pre-pr-gate 需要 jq 解析工具輸入，但找不到 jq；閘門無法判斷就不放行（brew install jq / apt install jq）" >&2
     exit 2
   fi
@@ -39,13 +39,16 @@ fi
 cmd=$(echo "$HOOK_TOOL_INPUT" | jq -r '.command // empty' 2>/dev/null || true)
 [ -z "$cmd" ] && exit 0
 gate_mode=""
-if echo "$cmd" | grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+create([[:space:]]|$)'; then
+# 一律用 here-string 餵 grep -q／提早 exit 的 awk，不用 `printf | grep -q`：
+# grep -q 命中就結束，寫端還在寫會收到 SIGPIPE（或 EPIPE「write error: Broken pipe」），
+# 在 pipefail 下整條 pipeline 變成失敗，條件判斷反轉或 set -e 直接讓 hook exit 141。
+if grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+create([[:space:]]|$)' <<<"$cmd"; then
   gate_mode=create
-elif echo "$cmd" | grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+edit([[:space:]]|$)'; then
+elif grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+edit([[:space:]]|$)' <<<"$cmd"; then
   gate_mode=edit
-elif echo "$cmd" | grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+ready([[:space:]]|$)'; then
+elif grep -qE '(^|[;&|[:space:]])gh[[:space:]]+pr[[:space:]]+ready([[:space:]]|$)' <<<"$cmd"; then
   gate_mode=ready
-elif echo "$cmd" | grep -qE '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:];&|]+)?[[:space:]]+push([[:space:]]|$)'; then
+elif grep -qE '(^|[;&|[:space:]])git([[:space:]]+-C[[:space:]]+[^[:space:];&|]+)?[[:space:]]+push([[:space:]]|$)' <<<"$cmd"; then
   gate_mode=push
 fi
 [ -n "$gate_mode" ] || exit 0
@@ -166,15 +169,15 @@ PYBODY
 # 閘門 5 的檢查本體：$1=ledger target  $2=訊息裡的 body 名稱  $3=附加提示（可省略）；讀 body_text、body_file_note
 check_body_evidence() {
   local target="$1" label="${2:-PR body}" hint="${3:-}" evidence_section read_access_problems
-  evidence_section=$(printf '%s\n' "$body_text" | awk '/^## 驗證證據/{f=1; next} f && /^## /{exit} f')
-  if ! printf '%s\n' "$body_text" | grep -q '^## 驗證證據'; then
+  evidence_section=$(awk '/^## 驗證證據/{f=1; next} f && /^## /{exit} f' <<<"$body_text")
+  if ! grep -q '^## 驗證證據' <<<"$body_text"; then
     gate_fail "pr-body-evidence-missing" "$target" "$(cat <<EOF
 ❌ ${label} 缺「## 驗證證據」區塊${body_file_note}。需要：驗證報告連結 + 核心旅程矩陣摘要（或 task.md 那行「核心旅程不適用：<原因>」）。
    用 --body-file <notes/pr-body-<repo>.md>，範本見 develop references/phases/finish.md 步驟 8「開 PR」。${hint:+
 $hint}
 EOF
 )"
-  elif ! printf '%s\n' "$evidence_section" | grep -qE 'https?://|核心旅程不適用[：:]'; then
+  elif ! grep -qE 'https?://|核心旅程不適用[：:]' <<<"$evidence_section"; then
     gate_fail "pr-body-evidence-missing" "$target" \
       "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…），也沒有「核心旅程不適用：<原因>」聲明。${hint:+
 $hint}"
@@ -203,7 +206,7 @@ if [ "$gate_mode" != create ]; then
   esac
   # CI pr-evidence-gate 只在 daodaoedu 的 repo 上跑；其他 repo 不必多打一次 gh
   origin_url=$(git -C "$repo_path" remote get-url origin 2>/dev/null || true)
-  printf '%s' "$origin_url" | grep -qiE 'github\.com[:/]daodaoedu/' || exit 0
+  grep -qiE 'github\.com[:/]daodaoedu/' <<<"$origin_url" || exit 0
   origin_repo=$(printf '%s' "$origin_url" | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
   recheck_hint="   這個檢查和 CI pr-evidence-gate 同一套規則；真的不適用時：DEV_TASK_SKIP_GATE=\"<原因>\" 再跑一次（會留痕）"
 
@@ -215,8 +218,8 @@ if [ "$gate_mode" != create ]; then
   fi
 
   # 刪 branch、推 tag、把 PR 轉回 draft 都不是要過 CI 的推送
-  if [ "$gate_mode" = push ] && echo "$cmd" | grep -qE '[[:space:]](--delete|-d|--tags)([[:space:]]|$)'; then exit 0; fi
-  if [ "$gate_mode" = ready ] && echo "$cmd" | grep -qE '[[:space:]]--undo([[:space:]]|$)'; then exit 0; fi
+  if [ "$gate_mode" = push ] && grep -qE '[[:space:]](--delete|-d|--tags)([[:space:]]|$)' <<<"$cmd"; then exit 0; fi
+  if [ "$gate_mode" = ready ] && grep -qE '[[:space:]]--undo([[:space:]]|$)' <<<"$cmd"; then exit 0; fi
   pr_view=(gh pr view)
   if [ "$gate_mode" = ready ]; then
     pr_arg=$(echo "$cmd" | grep -oE 'gh[[:space:]]+pr[[:space:]]+ready[[:space:]]+[^-[:space:];&|][^[:space:];&|]*' | head -1 | awk '{print $4}' | tr -d "\"'" || true)
@@ -274,7 +277,7 @@ case "$repo_dir" in daodao-f2e|daodao-admin-ui) is_ui_repo=1 ;; esac
 
 # --- 閘門 1：task.md Status 必須離開 implementing ---
 status_line=$(awk '/^## Status/{getline; print; exit}' "$task_md" | tr -d '[:space:]')
-if [ -z "$status_line" ] || echo "$status_line" | grep -qiE '^(implementing|planning)'; then
+if [ -z "$status_line" ] || grep -qiE '^(implementing|planning)' <<<"$status_line"; then
   gate_fail "pr-status-not-verified" "$task_md" \
     "❌ task.md Status 仍是「${status_line:-空}」：verify 階段沒跑完不能發 PR（develop Phase 3 → Status: verified 後再進 finish）"
 fi
@@ -333,9 +336,9 @@ fi
 
 # --- 閘門 3：核心旅程矩陣（#188：畫面驗過了，使用者建不了場次）---
 verify_journeys=$(python3 "$HOOKS_DIR/check-read-access-evidence.py" --scope task --file "$task_md" --emit-section)
-if printf '%s\n' "$verify_journeys" | grep -qE '^核心旅程不適用[：:]'; then
-  na_reason=$(printf '%s\n' "$verify_journeys" | grep -m1 -E '^核心旅程不適用[：:]' | sed -E 's/^核心旅程不適用[：:][[:space:]]*//')
-  if [ -z "$na_reason" ] || echo "$na_reason" | grep -qE '^<.*>$'; then
+if grep -qE '^核心旅程不適用[：:]' <<<"$verify_journeys"; then
+  na_reason=$(grep -m1 -E '^核心旅程不適用[：:]' <<<"$verify_journeys" | sed -E 's/^核心旅程不適用[：:][[:space:]]*//')
+  if [ -z "$na_reason" ] || grep -qE '^<.*>$' <<<"$na_reason"; then
     gate_fail "pr-journey-matrix-missing" "$task_md" \
       "❌ task.md 寫了「核心旅程不適用」但沒有具體原因。要寫清楚 diff 為什麼沒碰任何 form／mutation／controller，例如「純 CSS 對齊，diff 未碰任何 form／mutation／controller」"
   fi
@@ -346,7 +349,7 @@ else
   # 模板佔位列不算已填：<…> 裡含非 ASCII（<建立 X>、<輸入>）或 <file:line>；真實輸入如 <script> 不受影響
   matrix_rows=$(echo "$matrix_rows" | LC_ALL=C grep -vE '<([^>|]*[^ -~][^>|]*|file:line)>' || true)
   problems=""
-  if ! printf '%s\n' "$verify_journeys" | grep -q '^### 核心旅程矩陣'; then
+  if ! grep -q '^### 核心旅程矩陣' <<<"$verify_journeys"; then
     problems="task.md 沒有「### 核心旅程矩陣」區塊"
   elif [ -z "$matrix_rows" ]; then
     problems="矩陣沒有任何已填的旅程列（模板佔位列不算）"
@@ -358,7 +361,7 @@ else
         seen[j]=1; if (t ~ /正常/) ok[j]=1; if (t ~ /錯誤路徑/) err[j]=1 }
       END { for (j in seen) { if (!ok[j]) printf "旅程「%s」缺「正常」列（真實輸入送出成功）；", j; if (!err[j]) printf "旅程「%s」缺「錯誤路徑」列（寫入須 server 拒絕輸入；讀取須驗證拒絕存取且不含私人資料）；", j } }')
     [ -z "$pair_problems" ] || problems="$pair_problems"
-    if echo "$matrix_rows" | grep -qE '⬜|❌'; then
+    if grep -qE '⬜|❌' <<<"$matrix_rows"; then
       problems="${problems:+${problems}；}有 ⬜／❌ 列（未驗或未過）"
     fi
     bad_rows=$(echo "$matrix_rows" | grep -v '✅' || true)
@@ -434,14 +437,14 @@ fi
 verify_body=$(section_body "$task_md" '^## 驗證' '^## ')
 unchecked=$(printf '%s\n' "$verify_body" | grep -E '^[[:space:]]*[-*] \[ \]' | grep -v '豁免[：:]' || true)
 manual_rows=""
-if printf '%s\n' "$verify_body" | grep -qE '需要手動驗證|待手動驗證'; then
+if grep -qE '需要手動驗證|待手動驗證' <<<"$verify_body"; then
   # 標題底下到下一個標題前的所有實質列都算：表格資料列（排除分隔列與表頭）或 bullet 清單列
-  manual_rows=$(printf '%s\n' "$verify_body" | awk '
+  manual_rows=$(awk '
     /需要手動驗證|待手動驗證/ { f = 1; next }
     f && /^[[:space:]]*#/ { exit }
     f && /^[[:space:]]*\|/ && !/^[[:space:]]*\|[[:space:]|:-]*$/ && !/^[[:space:]]*\|[[:space:]]*(項目|頁面|路徑|route|Route)[[:space:]]*\|/ { print; next }
     f && /^[[:space:]]*[-*] / { print }
-  ' || true)
+  ' <<<"$verify_body" || true)
 fi
 if [ -n "$unchecked" ] || [ -n "$manual_rows" ]; then
   gate_fail "pr-verify-unchecked" "$task_md" "$(cat <<EOF
@@ -457,7 +460,7 @@ fi
 if [ "$is_ui_repo" = 1 ]; then
   if grep -qE '^版面探針不適用[：:]' "$task_md"; then
     probe_na=$(grep -m1 -E '^版面探針不適用[：:]' "$task_md" | sed -E 's/^版面探針不適用[：:][[:space:]]*//')
-    if [ -z "$probe_na" ] || echo "$probe_na" | grep -qE '^<.*>$'; then
+    if [ -z "$probe_na" ] || grep -qE '^<.*>$' <<<"$probe_na"; then
       gate_fail "pr-layout-probe-missing" "$task_md" \
         "❌ task.md 寫了「版面探針不適用」但沒有具體原因。UI repo 的 diff 沒碰任何頁面／版面時才適用，要寫清楚（例如「只改 i18n 字串，無 tsx／css 變更」）"
     fi
@@ -469,7 +472,7 @@ if [ "$is_ui_repo" = 1 ]; then
       probe_problem="task.md 沒有「### 版面探針」區塊"
     elif [ -z "$probe_rows" ]; then
       probe_problem="「### 版面探針」表是空的"
-    elif printf '%s\n' "$probe_rows" | grep -q '❌'; then
+    elif grep -q '❌' <<<"$probe_rows"; then
       probe_problem="探針表還有 ❌：
 $(printf '%s\n' "$probe_rows" | grep '❌' | cut -c1-160 | sed 's/^/   /')"
     fi

@@ -515,6 +515,13 @@ t=$(make_task daodao-server "$(task_md verified "$READ_MATRIX" '- none')")
 printf '%s\n' "$READ_BODY" > "$t/notes/body.md"
 code=$(run_hook "$t/daodao-server" "$(pr_cmd "$t/daodao-server" "$t/notes/body.md")")
 expect_pass "task與body完整讀取權限證據" "$code"
+# 大型 body：grep -q 在開頭就命中後提早結束，寫端若仍用 pipe 餵資料會收到 SIGPIPE（pipefail 下誤判為缺證據）。
+{
+  printf '%s\n\n## 附錄\n' "$READ_BODY"
+  for _ in $(seq 1 4000); do printf -- '- 附錄填充行，讓 body 超過 pipe buffer（64 KiB）\n'; done
+} > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-server" "$(pr_cmd "$t/daodao-server" "$t/notes/body.md")")
+expect_pass "大型 body 驗證證據在開頭不因 SIGPIPE 誤擋" "$code"
 # Inline bodies end at the final table row, without a trailing newline.
 for body_option in '--body' '-b'; do
   inline_arg="$body_option '$READ_BODY'"

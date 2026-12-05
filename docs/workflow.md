@@ -78,9 +78,8 @@ flowchart TD
 | 工具 | 用途 | 安裝方式 |
 |------|------|---------|
 | **Claude Code** | 主力 AI 開發工具，執行 daodao plugin 的 skills 與 hooks | `curl -fsSL https://claude.ai/install.sh \| bash`（原生安裝器） |
-| **Codex CLI** | `/daodao:review-change` 四引擎之一；也可當替代客戶端（讀 `.agents/skills/`）；在 repo 裡信任專案後一併載入 hooks、Playwright MCP 與報告上傳放行（`.codex/`），能力與 Claude Code 一致，hooks 另需 `/hooks` 信任 | `npm install -g @openai/codex` |
-| **OMP** | `/daodao:review-change` 四引擎之一（OpenRouter 免費模型） | `bun add -g @oh-my-pi/pi-coding-agent` |
-| **OpenCode** | `/daodao:review-change` 四引擎之一（OpenCode Zen 免費模型） | `npm install -g opencode-ai` |
+| **Codex CLI** | `/daodao:review-change` 三引擎之一；也可當替代客戶端（讀 `.agents/skills/`）；在 repo 裡信任專案後一併載入 hooks、Playwright MCP 與報告上傳放行（`.codex/`），能力與 Claude Code 一致，hooks 另需 `/hooks` 信任 | `npm install -g @openai/codex` |
+| **OMP** | `/daodao:review-change` 三引擎之一（OpenRouter 免費模型） | `bun add -g @oh-my-pi/pi-coding-agent` |
 
 review-change 的引擎缺哪一個就記「未執行」，不會整個失敗；四個都裝 review 覆蓋率最高。
 
@@ -552,10 +551,10 @@ git push 前
       步驟 0   建共用 review input：base 的 REVIEW.md 審查準則 + <intent>（PR 說明＋commit 訊息，標為不可信，不能替移除的 auth／驗證 guard 開脫）+ diff + Context Pack + <known_false_positives>（誤判知識庫）
       步驟 1   確認 base 與變更範圍
       步驟 1.5 scripts/review-tier.cjs 依改到的檔案分級：light（只動文件／文案）不跑引擎、AI 自查；
-               standard（一般程式）只跑 Codex；deep（資料庫、權限、金流、CI，或超過 1000 行）跑下面四引擎
-      步驟 2–5 Codex / OMP（OpenRouter free）/ OpenCode（Zen free）/ Claude Sonnet 5.5 四引擎獨立 review
-               前三者有 fallback 模型鏈，Claude 固定 claude-sonnet-5-5；缺少的引擎記為未執行，不宣稱四引擎都過
-      步驟 6.5 OMP／OpenCode／Claude 的表格套 filter（C 類自承看不到、G 類「請確認／需同步」提醒 → drop；D 類假設性 → 降 Low；auth、權限、個資、migration／schema、金流、資料刪除、併發相關的列不套用、交人判斷），
+               standard（一般程式）只跑 Codex；deep（資料庫、權限、金流、CI，或超過 1000 行）跑下面三引擎
+      步驟 2、3、5 Codex / OMP（OpenRouter free）/ Claude Sonnet 5.5 三引擎獨立 review（步驟 4 OpenCode 已移除）
+               Codex、OMP 有 fallback 模型鏈，Claude 固定 claude-sonnet-5-5；缺少的引擎記為未執行，不宣稱三引擎都過
+      步驟 6.5 OMP／Claude 的表格套 filter（C 類自承看不到、G 類「請確認／需同步」提醒 → drop；D 類假設性 → 降 Low；auth、權限、個資、migration／schema、金流、資料刪除、併發相關的列不套用、交人判斷），
                再跑 verify（A 類「找不到 X」在 head tree 查到反證 → 移出，並列出命中位置供覆核）；
                Codex 是自由文字，由 AI 逐項比對
       步驟 7   覆蓋表：確認每個焦點都有引擎完成，沒人完成的焦點記為覆蓋缺口、不算通過；共識數只用來排序
@@ -571,7 +570,7 @@ git push 前
 
 ### 5.2 檢查項目
 
-四個引擎都以 base 的 `REVIEW.md` 為審查基準，各看一個焦點：Codex 看跨檔契約（唯一能讀 repo 的引擎）、Claude 看 REVIEW.md 的安全與資料契約、OMP 與 OpenCode 看 diff 內的邏輯（只報可直接證明的缺陷，不報風格或假設性問題）。某個焦點的引擎整條 fallback 都失敗時交給另一個可用引擎重跑；Codex 失敗時由 AI 自己用 `git grep` 補查跨檔契約。下面四個面向是共同的審查範圍：
+三個引擎都以 base 的 `REVIEW.md` 為審查基準，各看一個焦點：Codex 看跨檔契約（唯一能讀 repo 的引擎）、Claude 看 REVIEW.md 的安全與資料契約、OMP 看 diff 內的邏輯（只報可直接證明的缺陷，不報風格或假設性問題）。OpenCode 原本與 OMP 分擔 diff 內邏輯，2026-12-05 因權限全拒時仍讀檔、執行 shell 指令而移除，加回條件見 review-change 的 `references/engines.md` 步驟 4。某個焦點的引擎整條 fallback 都失敗時交給另一個可用引擎重跑（OMP 失敗時 diff 內邏輯交給 Claude）；Codex 失敗時由 AI 自己用 `git grep` 補查跨檔契約。下面四個面向是共同的審查範圍：
 
 1. **邏輯錯誤** — 條件判斷是否正確？迴圈會不會無窮？null/undefined 有沒有處理？
 2. **安全問題** — 有沒有 SQL injection、XSS、敏感資料洩漏的風險？
@@ -582,7 +581,7 @@ git push 前
 
 ### 5.3 誤判知識庫（與 CI 共用）
 
-本機四引擎與 CI 都會誤判——2026-08-29 首批 24 筆紀錄中 16 筆來自 CI、8 筆來自本機，到 2026-10 已累計 170 多筆。查證的功不能只留在對話裡，所以本機 review 與 CI review 共用一份紀錄：
+本機引擎與 CI 都會誤判——2026-08-29 首批 24 筆紀錄中 16 筆來自 CI、8 筆來自本機，到 2026-10 已累計 170 多筆。查證的功不能只留在對話裡，所以本機 review 與 CI review 共用一份紀錄：
 
 | | 位置 |
 |---|---|
@@ -871,7 +870,7 @@ Todo → In Progress → Review → Acceptance → Done
 | 階段 | 工具 | 用途 |
 |------|------|------|
 | **前置** | Claude Code + daodao plugin | 主力 AI 開發工具；plugin 提供 14 個 skills 與 6 支 hooks（`/daodao:<skill>`） |
-| **前置** | Codex CLI／OMP／OpenCode | review-change 的另外三個引擎；Codex 也可當替代客戶端（讀 `.agents/skills/`，信任專案後有瀏覽器與報告上傳） |
+| **前置** | Codex CLI／OMP | review-change 的另外兩個引擎；Codex 也可當替代客戶端（讀 `.agents/skills/`，信任專案後有瀏覽器與報告上傳） |
 | **前置** | GitHub CLI（gh） | PR、issue、CI 狀態、Planning board 操作 |
 | **前置** | MCP：playwright、Google Drive、Figma、daodao-pg-dev／prod | 瀏覽器驗收、下載 POC、設計稿、唯讀查 DB |
 | **前置** | rclone | 驗證報告上傳到 Google 文件（`upload-report.py`） |
@@ -886,7 +885,7 @@ Todo → In Progress → Review → Acceptance → Done
 | **品質** | Jest / Vitest / pytest | 測試 |
 | **Commit** | check-commit skill | Commit 前格式、lint、typecheck 與變更對應的驗證 |
 | **Commit** | format-commit skill | 結構化 commit message（Why / How），起草後確認一次 |
-| **Review** | review-change skill | Push 前本地 code review（依風險分級：light 不跑引擎、standard 跑 Codex、deep 跑 Codex／OMP／OpenCode／Claude Sonnet 5.5 四引擎） |
+| **Review** | review-change skill | Push 前本地 code review（依風險分級：light 不跑引擎、standard 跑 Codex、deep 跑 Codex／OMP／Claude Sonnet 5.5 三引擎） |
 | **Review** | review-knowledge.cjs + false-positives.jsonl | 誤判知識庫：本機 skill 與 CI 共用的紀錄、prompt 提示、確定性過濾、verify、fixture |
 | **PR** | Auto PR Description | Workers AI 為手動開的 PR 產生描述 |
 | **PR** | AI Code Review | 貼 `ai-review` label 觸發，Workers AI 審查 diff（增量、coverage check） |
