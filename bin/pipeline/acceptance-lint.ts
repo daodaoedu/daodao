@@ -3,7 +3,7 @@
  * Lint a 「請驗收」 comment before posting it (verify-deploy §2.5 step 5).
  *
  * Usage:
- *   pnpm -s tsx bin/pipeline/acceptance-lint.ts <comment.md> --issue <n> --coverage <ledger.json> [--no-locale]
+ *   pnpm -s tsx bin/pipeline/acceptance-lint.ts <comment.md> --issue <n> --coverage <ledger.json> [--frd-source <reviewed-snapshot.json>] [--no-locale]
  *   pnpm -s tsx bin/pipeline/acceptance-lint.ts <comment.md> --text-only [--no-locale]
  *   cat comment.md | pnpm -s tsx bin/pipeline/acceptance-lint.ts - --issue <n> --coverage <ledger.json>
  *
@@ -16,33 +16,37 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { lintAcceptanceComment, lintQuotedCopy } from "./acceptance.js";
-import { acceptanceCoverageSchema, type EngineeringEvidence, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
+import { acceptanceCoverageSchema, type EngineeringEvidence, type CoverageSource, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
+
+import { reviewedFrdSnapshotSchema } from "./acceptance-fr-contract.js";
 
 const argv = process.argv.slice(2);
 let file: string | undefined;
 let issue: string | undefined;
 let coverageFile: string | undefined;
 let reportComment: string | undefined;
+let frdSourceFile: string | undefined;
 let textOnly = false;
 let noLocale = false;
 const usage = () => {
-  console.error("usage: acceptance-lint.ts <comment.md | -> --issue <n> --coverage <coverage.json> [--report-comment <PM comment id>] [--no-locale] | --text-only");
+  console.error("usage: acceptance-lint.ts <comment.md | -> --issue <n> --coverage <coverage.json> [--report-comment <PM comment id>] [--frd-source <reviewed-snapshot.json>] [--no-locale] | --text-only");
   process.exit(2);
 };
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i];
-  if (arg === "--issue" || arg === "--coverage" || arg === "--report-comment") {
+  if (arg === "--issue" || arg === "--coverage" || arg === "--report-comment" || arg === "--frd-source") {
     const value = argv[++i];
     if (!value || value.startsWith("--")) usage();
     if (arg === "--issue") issue = value;
     else if (arg === "--coverage") coverageFile = value;
-    else reportComment = value;
+    else if (arg === "--report-comment") reportComment = value;
+    else frdSourceFile = value;
   } else if (arg === "--text-only") textOnly = true;
   else if (arg === "--no-locale") noLocale = true;
   else if (arg.startsWith("--") || file) usage();
   else file = arg;
 }
-if (!file || (textOnly && (issue || coverageFile || reportComment))) usage();
+if (!file || (textOnly && (issue || coverageFile || reportComment || frdSourceFile))) usage();
 if ((issue && !/^[1-9]\d*$/.test(issue)) || (reportComment && !/^[1-9]\d*$/.test(reportComment))) usage();
 const inputFile = file!;
 const body = readFileSync(inputFile === "-" ? 0 : inputFile, "utf8");
@@ -54,19 +58,29 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
   else {
     try {
       const gh = (args: string[]) => JSON.parse(execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 8 << 20 }));
-      const source = gh(["issue", "view", issue, "--repo", "daodaoedu/daodao", "--json", "url,body"]);
+      const source: CoverageSource = gh(["issue", "view", issue, "--repo", "daodaoedu/daodao", "--json", "url,body"]);
+      if (frdSourceFile) source.frd = reviewedFrdSnapshotSchema.parse(JSON.parse(readFileSync(frdSourceFile, "utf8")));
       const coverage: unknown = JSON.parse(readFileSync(coverageFile, "utf8"));
       const engineeringEvidence: Record<number, EngineeringEvidence> = {};
       const parsed = acceptanceCoverageSchema.safeParse(coverage);
-      if (parsed.success) for (const item of parsed.data.dispositions) {
-        if (item.kind !== "engineering-only") continue;
-        const evidence = gh(["api", `repos/daodaoedu/daodao/issues/comments/${item.commentId}`]);
+      const commentIds = new Set<number>();
+      if (parsed.success) {
+        for (const item of parsed.data.dispositions) if (item.kind === "engineering-only") commentIds.add(item.commentId);
+        if (parsed.data.schemaVersion === 2) {
+          for (const tp of parsed.data.testPoints) if (tp.kind === "engineering-only") commentIds.add(tp.commentId);
+          if (parsed.data.frd.attestationCommentId) commentIds.add(parsed.data.frd.attestationCommentId);
+        }
+      }
+      for (const id of commentIds) {
+        const evidence = gh(["api", `repos/daodaoedu/daodao/issues/comments/${id}`]);
         const permission = gh(["api", `repos/daodaoedu/daodao/collaborators/${evidence.user.login}/permission`]);
-        engineeringEvidence[item.commentId] = { body: evidence.body, issue_url: evidence.issue_url, permission: permission.permission };
+        engineeringEvidence[id] = { body: evidence.body, issue_url: evidence.issue_url, permission: permission.permission };
       }
       const result = lintAcceptanceCoverage(source, body, coverage, engineeringEvidence);
       coverageFindings.push(...result.findings);
-      coverageStatus = result.fullCoverage ? "full Required AC plan covered; PM execution pending; not closure-ready" : "partial handoff; not closure-ready";
+      coverageStatus = parsed.success && parsed.data.schemaVersion === 2
+        ? (result.fullCoverage ? "full original FR/TP plan covered; PM execution pending; not closure-ready" : "partial FR/TP plan; PM execution/pending conditions remain; not closure-ready")
+        : (result.fullCoverage ? "full Required AC plan covered; PM execution pending; not closure-ready" : "partial handoff; not closure-ready");
       if (reportComment) {
         const report = gh(["api", `repos/daodaoedu/daodao/issues/comments/${reportComment}`]);
         const specId = report.body?.match(/<!--\s*daodao:acceptance-report spec=(\d+) result=(?:PASS|FAIL|BLOCKED)\s*-->/)?.[1];
@@ -80,7 +94,7 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
             specId: comments.find((c: { body: string }) => /<!--\s*daodao:acceptance-request\s*-->/.test(c.body))?.id,
           };
           coverageFindings.push(...lintAcceptanceClosure(source, body, coverage, report, spec, latest, engineeringEvidence));
-          if (coverageFindings.length === 0) coverageStatus = "full Required AC PM PASS covered; closure-ready (manual GitHub bypass remains possible)";
+          if (coverageFindings.length === 0) coverageStatus = parsed.success && parsed.data.schemaVersion === 2 ? "full original FR/TP PM PASS covered with authorized source attestation; closure-ready (manual GitHub bypass remains possible)" : "full Required AC PM PASS covered; closure-ready (manual GitHub bypass remains possible)";
         }
       }
     } catch {

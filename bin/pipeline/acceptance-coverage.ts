@@ -1,6 +1,9 @@
 /** Original Required AC coverage, separate from wording and evidence truth. */
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { frCoverageSchema, frdAttestationValid, hasExactV2Record, lintFrCoverage } from "./acceptance-fr-coverage.js";
+import { passedOriginalRows } from "./acceptance-fr-contract.js";
+import type { ReviewedFrdSnapshot } from "./acceptance-fr-contract.js";
 
 export const acceptanceDigest = (text: string): string => createHash("sha256").update(text).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -10,7 +13,7 @@ const disposition = z.discriminatedUnion("kind", [
   z.object({ ac: z.string().regex(/^AC-\d+$/), kind: z.literal("pending"), reason: z.string().trim().min(1) }).strict(),
   z.object({ ac: z.string().regex(/^AC-\d+$/), kind: z.literal("engineering-only"), commentId: z.number().int().positive() }).strict(),
 ]);
-export const acceptanceCoverageSchema = z.object({
+export const acceptanceCoverageV1Schema = z.object({
   schemaVersion: z.literal(1),
   issue: z.string().regex(/^https:\/\/github\.com\/daodaoedu\/daodao\/issues\/[1-9]\d*$/),
   source_sha256: digest,
@@ -18,8 +21,9 @@ export const acceptanceCoverageSchema = z.object({
   scope: z.enum(["full", "partial"]),
   dispositions: z.array(disposition).min(1),
 }).strict();
+export const acceptanceCoverageSchema = z.union([acceptanceCoverageV1Schema, frCoverageSchema]);
 export type AcceptanceCoverage = z.infer<typeof acceptanceCoverageSchema>;
-export type CoverageSource = { url: string; body: string };
+export type CoverageSource = { url: string; body: string; frd?: ReviewedFrdSnapshot };
 export type EngineeringEvidence = { body: string; issue_url: string; permission: string };
 export type CoverageResult = { findings: string[]; fullCoverage: boolean; required: string[] };
 
@@ -126,6 +130,10 @@ export function lintAcceptanceCoverage(source: CoverageSource, body: string, val
   const parsed = acceptanceCoverageSchema.safeParse(value);
   if (!parsed.success) return { findings: ["coverage schema invalid: every AC needs pm-steps, explicit pending, or source-classified engineering-only evidence; prior PASS is not automatically accepted"], fullCoverage: false, required: [] };
   const coverage = parsed.data;
+  if (coverage.schemaVersion === 2) {
+    try { return lintFrCoverage(source, body, coverage, engineeringEvidence, acceptanceStepLines(body)); }
+    catch (error) { return { findings: [String(error)], fullCoverage: false, required: [] }; }
+  }
   const findings: string[] = [];
   if (coverage.issue !== source.url) findings.push("coverage issue differs from original issue");
   if (coverage.source_sha256 !== acceptanceDigest(source.body)) findings.push("original issue contract changed; review and regenerate coverage");
@@ -186,9 +194,28 @@ export function lintAcceptanceClosure(
   if ([...spec.body.matchAll(/<!--\s*daodao:acceptance-request\s*-->/g)].length !== 1) findings.push("handoff spec must have exactly one request marker");
   if (!marker || Number(marker[1]) !== spec.id || marker[2] !== "PASS") findings.push("PM report must PASS this exact spec");
   const coverage = acceptanceCoverageSchema.safeParse(value);
-  for (const ac of result.required) {
-    if (coverage.success && coverage.data.dispositions.some(item => item.ac === ac && item.kind === "engineering-only")) continue;
-    if (!passedAcRows(report.body, ac)) findings.push(`${ac} has no complete PM PASS rows`);
+  if (coverage.success && coverage.data.schemaVersion === 2) {
+    const v2 = coverage.data;
+    if (!hasExactV2Record(body, "acceptance-request", "<!-- daodao:acceptance-request -->")) findings.push("v2 handoff requires an exact first-line request marker");
+    if (!hasExactV2Record(report.body, "acceptance-report", `<!-- daodao:acceptance-report spec=${spec.id} result=PASS -->`)) findings.push("v2 PM report requires an exact first-line PASS marker for this spec");
+    if (!frdAttestationValid(source, v2, engineeringEvidence)) findings.push("FR/TP closure rejects an unattested or changed local FRD snapshot");
+    for (const fr of result.required) {
+      if (v2.dispositions.some(item => item.requirementId === fr && item.kind === "engineering-only")) {
+        if (!passedOriginalRows(report.body, fr, "FR", true)) findings.push(`${fr} has contradictory PM report rows`);
+        continue;
+      }
+      if (!passedOriginalRows(report.body, fr, "FR")) findings.push(`${fr} has no complete PM PASS rows`);
+    }
+    for (const tp of v2.testPoints) {
+      if (tp.kind === "engineering-only") {
+        if (!passedOriginalRows(report.body, tp.testPointId, "TP", true)) findings.push(`${tp.testPointId} has contradictory PM report rows`);
+      } else if (!passedOriginalRows(report.body, tp.testPointId, "TP")) findings.push(`${tp.testPointId} has no complete PM PASS rows`);
+    }
+  } else {
+    for (const ac of result.required) {
+      if (coverage.success && coverage.data.schemaVersion === 1 && coverage.data.dispositions.some(item => item.ac === ac && item.kind === "engineering-only")) continue;
+      if (!passedAcRows(report.body, ac)) findings.push(`${ac} has no complete PM PASS rows`);
+    }
   }
   return findings;
 }
