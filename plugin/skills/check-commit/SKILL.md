@@ -1,6 +1,6 @@
 ---
 name: check-commit
-description: commit 前執行格式化檢查與靜態分析，自動修復可修的錯誤
+description: commit 前執行格式化檢查與靜態分析，自動修復可修的錯誤。使用於「commit 前檢查」「跑 lint」「跑 typecheck」「格式化」，或 commit 流程的第一步。要產生 commit message 並 commit 改用 format-commit；要審查變更邏輯改用 review-change。
 ---
 
 先讀 [AI 檢核與人工審核共用流程](../../docs/ai-human-review-workflow.md)，依當前客戶端可用工具執行；先完成適用檢核與修訂，再交人審核決策。

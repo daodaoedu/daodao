@@ -15,7 +15,7 @@ description: 把已確認開發計畫裡未完成的任務拆成 GitHub 子 Issu
 先讀 [共用交接規則](../../docs/ai-human-review-workflow.md)。母子卡規則以 **GitHub Issue 管理規範 §4**（`../docs/automation/github-issue-management.md#4-母卡子卡pr-與相依關係`，未隨本包出貨）為準。
 
 1. 讀指定計畫、PRD／既有 FRD、Issue 決策與必要的技術設計（規格以 `docs/product/` 與 Issue 驗收契約為準）。自己辨認任務與目標 repo；多個候選且判斷不了時，問任務範圍。
-2. 只選未完成的任務，按可獨立交付的範圍、相依與子專案分組，沿用原任務與 FR／TP／AC ID。驗收寫具體行為，不用「全部勾選／測試通過」代替。
+2. 只選未完成的任務分組，沿用原任務與 FR／TP／AC ID。每張卡是 PM 能單獨驗收的一段使用者行為；要動多個 repo 時仍是同一張卡、各 repo 各開 PR（見 **Issue 管理規範 §4.3**（`../docs/automation/github-issue-management.md#43-結構`，未隨本包出貨）），只有純基礎建設或技術債才按 repo 拆。每張草稿標「被哪幾張擋」。改名或換型別會波及很多呼叫端時，拆成「加新的」→「分批遷移」→「刪舊的」三張，用阻擋關係串起來。驗收寫具體行為，不用「全部勾選／測試通過」代替。
 3. 檢查任務是否漏掉需求、重複或互相矛盾，並查依賴、repo 存取與 open／closed 重複卡（判斷方式同 [request-feature](../request-feature/SKILL.md)「查重」）。查得到的問題先修正，產品取捨列為待決策。
 4. 分清楚每項要開成哪種卡：
    - 本卡驗收範圍內的工作：開成子 issue，body 保留獨立一行 `Parent: daodaoedu/daodao#N`。

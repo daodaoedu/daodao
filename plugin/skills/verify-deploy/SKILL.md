@@ -1,6 +1,6 @@
 ---
 name: verify-deploy
-description: PR merge 後由 AI 查核合併、驗收與部署證據，更新適用文件並自審，交人審閱未完成事項。
+description: PR merge 後由 AI 查核合併、驗收與部署證據，更新適用文件並自審，交人審閱未完成事項。使用於「merge 了」「PR 合併了」「收尾」「部署好了嗎」「dev 冒煙」。PR 還沒 merge、要處理留言或 CI 改用 collect-pr-feedback；PM 驗收 Acceptance 卡改用 test-acceptance；只移 board 卡改用 move-board-card。
 ---
 
 # Post-Merge Wrap-up

@@ -1,6 +1,6 @@
 ---
 name: collect-pr-feedback
-description: 收集 PR 的 CI 與 reviewer feedback，由 AI 查證、分類與修訂後交人審核；依既有授權修正與發布。
+description: 收集 PR 的 CI 與 reviewer feedback，由 AI 查證、分類與修訂後交人審核；依既有授權修正與發布。使用於「看 PR 留言」「PR review 說什麼」「CI 掛了」「修 CI」「處理 review 意見」。push 前自己審變更改用 review-change；PR 已 merge 要收尾改用 verify-deploy。
 ---
 
 # Collect PR Feedback
@@ -37,6 +37,8 @@ AI 先讀取、查證與去重 feedback，完成授權範圍內的修正及自�
 - **提醒型 finding**（「需確認 X 已同步」「記得更新 Y」「請檢查 Z」）：改寫成一條可執行的查核，例如 `git grep` 舊名、跑對應測試或比對 i18n key，把指令與結果附進交審表。結果乾淨就歸「已解決或不適用」，找到具體位置才歸「已確認缺陷」。不把提醒原文直接交給人。
 - **高風險類別一律交人**：auth、權限、個資、migration／schema、金流、資料刪除、併發。即使看起來像誤判，也只能標「證據不足」或「待產品決策」，不能自行歸成「不適用」；歷史上類似的 finding 被放過，也不構成略過的理由。
 - **不為了讓 bot 安靜而改 code**：沒有證據支持的 finding 不改，在交審表寫出反證。
+- **一類問題修全部位置**：finding 指的是一種寫法或一類錯誤時，用 `git grep` 找出 PR 內所有同類位置一起修，交審表列出修了哪些位置。
+- **已處理過的 finding 沿用處置**：同一 comment ID 或同一根因在上一輪已處理，沿用上輪處置與證據，只處理上次 push 之後新出現的 finding。
 
 - 有修復授權：修正範圍內已確認缺陷，保留他人工作；bug 先補能重現的 regression test，再修復。不可重現時記錄限制，不宣稱修復已驗證。
 - 只有分析授權：產生具體修正建議及預期驗證方法，不擅改程式。
@@ -55,5 +57,6 @@ AI 先讀取、查證與去重 feedback，完成授權範圍內的修正及自�
 - Commit 遵守目標 repo 的 [check-commit](../check-commit/SKILL.md)、[format-commit](../format-commit/SKILL.md) 與確認規則。Commit 授權不等於 push、merge 或回覆 reviewer 的授權。
 - 只有已授權時才 push／回覆／resolve thread；發布前準備具體內容。文字以結構化工具或 body-file 傳送，避免把外部留言插入 shell。
 - **修正併成一次 push**：所有已確認的修正都在本機 commit、跑完受影響的檢查後，才一次 push。處理順序是衝突 → review → CI；碰到 rebase 衝突就回報需要 rebase 的 repo 並停下，不往下處理 CI。每次 push 都會重跑 CI（AI Code Review 改為貼 `ai-review` label 才跑，需要再審時再貼），也會讓 PR body 的驗證證據對到舊 head。
+- **review 輪數上限**：同一支 PR 的 review／修正超過 3 輪仍出現新的已確認缺陷時，停下來回報，附各輪 finding 摘要，請人重新考慮做法，不再開下一輪。
 - 遠端寫入後讀回確認；逾時先查是否成功，不盲目重送。Push 後使用新 head 查 CI，不沿用舊 head 的通過結果。修正或 rebase 後的驗證證據是否還有效，依 develop finish 步驟 2 的 patch-id 判斷。
 - 已啟動 CI 修復回條時，發布與完成檢查使用 [契約的原生 gate／發布 wrapper](references/ci-repair.md)。Git push 成功只代表已發布；wrapper 回傳 3 表示遠端尚未驗證，不是完成。保留未解風險與實際環境限制，直到當前 SHA 的完整檢查通過。
