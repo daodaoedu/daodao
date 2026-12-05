@@ -1,6 +1,6 @@
-# 四引擎 review（步驟 2～5）
+# 引擎 review（步驟 2～5）
 
-前置：`SKILL.md` 的步驟 0～1 已完成，`$_REVIEW_INPUT`、`$_REVIEW_TMP_DIR` 等變數已設定。四個引擎互相獨立，可以依序或平行（背景執行）跑；每個引擎的原始輸出存成 `$_REVIEW_TMP_DIR/<engine>.txt`。
+前置：`SKILL.md` 的步驟 0～1.5 已完成，`$_REVIEW_INPUT`、`$_REVIEW_TMP_DIR`、`$_REVIEW_TIER` 等變數已設定。只跑本級要跑的引擎：`standard` 只跑步驟 2（Codex 失敗才跑步驟 5），`deep` 跑步驟 2～5。引擎互相獨立，可以依序或平行（背景執行）跑；每個引擎的原始輸出存成 `$_REVIEW_TMP_DIR/<engine>.txt`。
 
 ## 步驟 2：Codex Review（OpenAI）
 
@@ -212,6 +212,6 @@ Be direct and terse. No compliments. Just the problems." \
 
 ---
 
-各引擎的焦點：Codex 看跨檔契約（唯一能讀 repo 的引擎）、Claude 看 REVIEW.md 的安全與資料契約、OMP 與 OpenCode 看 diff 內的邏輯。某個焦點的引擎整條 fallback 都失敗時，把它的焦點交給另一個可用引擎，用同一份 `$_REVIEW_INPUT` 重跑一次；仍失敗就記成覆蓋缺口，不能算通過。**跨檔契約需要讀 repo**：OMP、OpenCode、Claude 都是無工具執行，接手了也看不到 diff 外的呼叫端，所以 Codex 失敗時由 AI 自己用 `git grep`／讀檔補查，覆蓋表註明「AI 補查」；連 AI 都無法讀 repo 就記為缺口。
+`deep` 時各引擎的焦點：Codex 看跨檔契約（唯一能讀 repo 的引擎）、Claude 看 REVIEW.md 的安全與資料契約、OMP 與 OpenCode 看 diff 內的邏輯。某個焦點的引擎整條 fallback 都失敗時，把它的焦點交給另一個可用引擎，用同一份 `$_REVIEW_INPUT` 重跑一次；仍失敗就記成覆蓋缺口，不能算通過。**跨檔契約需要讀 repo**：OMP、OpenCode、Claude 都是無工具執行，接手了也看不到 diff 外的呼叫端，所以 Codex 失敗時由 AI 自己用 `git grep`／讀檔補查，覆蓋表註明「AI 補查」；連 AI 都無法讀 repo 就記為缺口。
 
-**完成條件**：四個引擎各自有輸出檔，或記下未執行／失敗的原因與實際使用的模型（`$_CODEX_USED`、`$_OMP_USED`、`$_OPENCODE_USED`）。達成後讀 [findings.md](findings.md) 整合與查證。
+**完成條件**：本級要跑的引擎（`standard`：Codex，或 Codex 失敗後的 Claude；`deep`：四個）各自有輸出檔，或記下未執行／失敗的原因與實際使用的模型（`$_CODEX_USED`、`$_OMP_USED`、`$_OPENCODE_USED`）。達成後讀 [findings.md](findings.md) 整合與查證。

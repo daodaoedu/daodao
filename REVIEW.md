@@ -13,6 +13,12 @@ AI 先查證與修訂已授權的問題，再交人審閱結論與產品取捨�
 
 審查通過需無未解 P0／P1、必要驗收與約束有對應證據，其餘項目已修正或記錄決策。靜態 review 通過不等同測試、部署或上線驗收通過。
 
+## 回報格式與範圍
+
+- 摘要第一行寫各級數量（例：`P0 0／P1 0／P2 1／P3 4`）；沒有要修的就寫「沒有要修的」。
+- P3 最多逐條列 5 條，其餘併成一行「另有 N 條 P3：<主題>」。
+- 跳過逐行審查：`plugin/out/`、`.agents/`（`pnpm plugin:build` 產物，審正本 `plugin/skills/` 並以 `pnpm plugin:check` 確認同步）、lockfile（如 `pnpm-lock.yaml`）、檔頭標 GENERATED 的檔案。
+
 ## 架構與資料契約
 
 依本次已確認 decisions／design 與實際架構判定，不強迫套 DDD 或重構：

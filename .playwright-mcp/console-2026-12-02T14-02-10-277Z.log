@@ -1,0 +1,5 @@
+[    3526ms] [ERROR] Access to script at 'node:child_process' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-experimental-site-token-provider, chrome-extension, chrome-untrusted, data, http, https, isolated-app. @ about:blank:0
+[    3526ms] [ERROR] Failed to load resource: net::ERR_FAILED @ node:child_process:0
+[   14288ms] [ERROR] Access to script at 'node:module' from origin 'null' has been blocked by CORS policy: Cross origin requests are only supported for protocol schemes: chrome, chrome-experimental-site-token-provider, chrome-extension, chrome-untrusted, data, http, https, isolated-app. @ about:blank:0
+[   14288ms] [ERROR] Failed to load resource: net::ERR_FAILED @ node:module:0
+[   59954ms] [ERROR] Not allowed to load local resource: file:///Users/xiaoxu/Projects/daodao/worktrees/review-risk-tiers/daodao/plugin/skills/review-change/scripts/review-tier.cjs @ :0
