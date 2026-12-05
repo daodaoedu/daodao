@@ -50,7 +50,7 @@
 | authoring-a-skill playbook | 修改 skill 都走驗證：frontmatter、引用檔案存在、跨 skill 連結可解析 | 已採用 | `plugin/scripts/build.ts`（`pnpm plugin:build`／`plugin:check`，含產物死連結檢查）；正本與產物分離規則寫在 `AGENTS.md`；寫法（只留會改變決策的句子、指到腳本不重述、委派其他 skill 用連結）見 `prevent-repeat-failures/references/skill-writing.md` | #418、本 PR |
 | arena | 平行產生 N 個候選，挑一個當基底，再把其他候選的優點移植進來 | 未採用 | 沒找到 | — |
 | prototype playbook | 拋棄式原型用來做設計決策 | 未採用 | POC 由設計端提供，`poc-compare.md` 只做比對；沒有工程端的拋棄式原型流程 | — |
-| swarm | 平行派出 N 個 worker，收齊後彙整成一份報告 | 部分採用 | `parallel-dev.md` 允許對機械子步驟 fan out subagent；review-change 四引擎平行執行並產出覆蓋表。缺：通用的分片、彙整與報告格式 | #415 |
+| swarm | 平行派出 N 個 worker，收齊後彙整成一份報告 | 部分採用 | `parallel-dev.md` 允許對機械子步驟 fan out subagent；review-change 三引擎平行執行並產出覆蓋表。缺：通用的分片、彙整與報告格式 | #415 |
 | tdd | 先寫會失敗的測試再修 | 已採用 | `dev.md` 第 3 步 `fix`（失敗測試單獨 commit 在修正之前）；`AGENTS.md` 規定修 bug 必須附 regression test | #411 |
 | no-comments | 派 Comment Sicko 找出多餘註解並刪掉 | 部分採用 | `plugin/skills/check-commit/SKILL.md` 步驟 2.5：commit 前檢查新增的註解（註解掉的程式、複述程式、workaround 沒原因、TODO 沒卡、密度跟周圍不一致）。缺：獨立 reviewer agent | 本 PR |
 | typescript-best-practices | 編輯 .ts／.tsx 時套用 TS 規範 | 部分採用 | `plugin/hooks/ADR-0001-gates-over-guidelines.md`：`no-any`、裸 `@ts-ignore` 直接阻擋，`as any` 只警告。#418 寫明子 repo 的 TS 規範尚未開 PR | #418 |
@@ -143,7 +143,7 @@
 | benny：control-adapter（reference） | 統一的 app 操作介面 | 已採用 | `test-acceptance/references/browser-session.mjs`、`environment.md`；`develop/references/browser-verify.md` | #419、#420 |
 | benny：setup-benny | 設定 Slack、tracker、routing、model 與預算 | 不適用 | 依賴 Slack 通報與 Cursor automation；daodao 的通報入口是 GitHub 與人工觸發 | — |
 | agent：poteto-agent | poteto-mode 派出的委派 subagent，每個新任務開新的 | 部分採用 | `parallel-dev.md` 的執行載體選擇（XS/S 可整包委派，需要人中途點頭的工作不放背景）。沒有專用的 agent 定義檔 | — |
-| agent：comment-sicko | 專門刪多餘註解、批評 workaround 程式碼的 reviewer | 未採用 | 沒找到；review-change 四引擎的焦點沒有涵蓋註解 | — |
+| agent：comment-sicko | 專門刪多餘註解、批評 workaround 程式碼的 reviewer | 未採用 | 沒找到；review-change 三引擎的焦點沒有涵蓋註解 | — |
 
 ## 3. 建議下一步
 
@@ -163,7 +163,7 @@
 | 6 | ~~worktree-cleanup：跨任務稽核~~（#426 已做） | 2026-10-10 批次移除 worktree 時，因任務資料夾共用 git metadata 弄壞 #233、#214；`cleanup.md` 只處理單一任務。加一支唯讀稽核腳本，移除前列出重複的 gitdir 與孤兒 worktree | S |
 | 7 | ~~migrate-callers-then-delete-legacy-apis~~（已做） | #411 改名時已這樣做（不留轉介 skill），但沒寫成規則；寫進 develop `refactor` 分支，避免之後留下轉介或舊 API | S |
 | 8 | ~~in-your-own-words：動工前重述目標~~（已做） | 開發前先用一句話確認對象、環境與交付形式，目前沒寫進 develop 流程；寫進 `start.md`，重述與 issue 不一致時先問 | S |
-| 9 | ~~comment-sicko、no-comments：註解審查~~（no-comments 已做在 check-commit；獨立 agent 未做） | review-change 四引擎的焦點都不看註解品質（敘述式註解、註解掉的程式、workaround 說明）；在 review 焦點或 check-commit 加一條 | S |
+| 9 | ~~comment-sicko、no-comments：註解審查~~（no-comments 已做在 check-commit；獨立 agent 未做） | review-change 三引擎的焦點都不看註解品質（敘述式註解、註解掉的程式、workaround 說明）；在 review 焦點或 check-commit 加一條 | S |
 | 10 | runtime-forensics、trace-forensics：線上問題追查（部分採用；fix 讀現場紀錄與假設確認已寫進 `dev.md`，profile 擷取與 trace 工具未做） | report-bug 會查 `git log`／`git blame`，但沒有看 log 與執行紀錄的固定方法；依 dev／prod 問題的頻率決定要不要做 | M |
 
 ### 3.2 部分採用、現況夠用（26 項）

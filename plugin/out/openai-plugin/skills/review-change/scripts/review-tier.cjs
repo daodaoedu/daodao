@@ -2,7 +2,7 @@
 // 依「改了哪些檔案」決定本機 review 要叫幾個引擎（風險由變更決定，不看作者）。
 //   light    只動文件、文案、圖片：不叫外部引擎，宿主 AI 自己讀 diff ＋ 既有 lint／測試
 //   standard 一般變更：只跑 Codex（唯一能讀整個 repo 的引擎），不可用時改 Claude
-//   deep     碰到資料庫、權限、金流、CI，或一次改超過 DEEP_LINES 行：四引擎全跑
+//   deep     碰到資料庫、權限、金流、CI，或一次改超過 DEEP_LINES 行：三引擎全跑（Codex、OMP、Claude）
 // 判斷不出來一律往高的那級算。
 // 用法：git diff --numstat <base>..<head> | node review-tier.cjs [--force light|standard|deep]
 

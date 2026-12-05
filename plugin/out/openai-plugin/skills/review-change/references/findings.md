@@ -4,7 +4,7 @@
 
 ## 步驟 6：呈現結果
 
-各引擎原始輸出存為 `$_REVIEW_TMP_DIR/<engine>.txt`，記錄引擎、實際模型、完成／失敗狀態與 review snapshot。Codex、OMP 與 OpenCode 有 fallback 鏈，**實際使用的模型**分別在 `$_CODEX_USED`、`$_OMP_USED` 與 `$_OPENCODE_USED`，呈現與寫入誤判知識庫時一律用這些值，不要寫鏈的第一個模型；有降級要在結果中標註。先保留 input 與輸出，完成過濾、證據查核及持久化報告後才清理暫存。
+各引擎原始輸出存為 `$_REVIEW_TMP_DIR/<engine>.txt`，記錄引擎、實際模型、完成／失敗狀態與 review snapshot。Codex 與 OMP 有 fallback 鏈，**實際使用的模型**分別在 `$_CODEX_USED` 與 `$_OMP_USED`，呈現與寫入誤判知識庫時一律用這些值，不要寫鏈的第一個模型；有降級要在結果中標註。先保留 input 與輸出，完成過濾、證據查核及持久化報告後才清理暫存。
 
 交人審閱時呈現合併後的已查證 findings、AI 已處理事項、驗證結果、未驗證限制與待決策問題。完整引擎原文作本機附件，不要求人逐份重新分析。
 
@@ -12,12 +12,12 @@
 
 （filter 一律用 base 版本的腳本與知識庫。PR 本身若改了過濾規則，它的新規則不會在自己的 review 生效；要看效果，另外拿 HEAD 版本對同一份輸出跑一次比對。）
 
-對 OMP／OpenCode／Claude 的表格輸出各跑一次共用的 filter（Codex 是自由文字，由 AI 逐項比對證據）。
+對 OMP／Claude 的表格輸出各跑一次共用的 filter（Codex 是自由文字，由 AI 逐項比對證據）。
 C 類（自承無法確認）直接 drop、G 類（「請確認／需同步」的提醒，沒指出具體過時位置）直接 drop、D 類（假設性）High/Medium 降為 Low。auth、權限、個資、migration／schema、金流、資料刪除、併發相關的列一律保留原樣（report 的 `exempted`），交人判斷。被動到的列在 report 裡，呈現時標註「已由知識庫過濾」：
 
 ```bash
 if [ -f "$_KNOWLEDGE_SCRIPT" ]; then
-  for engine in omp opencode claude; do
+  for engine in omp claude; do
     [ -f "$_REVIEW_TMP_DIR/$engine.txt" ] || continue
     node "$_KNOWLEDGE_SCRIPT" filter --db "$_KNOWLEDGE_DB" --report "$_REVIEW_TMP_DIR/$engine.fp.json" \
       < "$_REVIEW_TMP_DIR/$engine.txt" > "$_REVIEW_TMP_DIR/$engine.filtered.txt"
@@ -29,7 +29,7 @@ fi
 
 ```bash
 if [ -f "$_KNOWLEDGE_SCRIPT" ] && grep -Fq 'verifyBody' "$_KNOWLEDGE_SCRIPT"; then
-  for engine in omp opencode claude; do
+  for engine in omp claude; do
     [ -f "$_REVIEW_TMP_DIR/$engine.filtered.txt" ] || continue
     node "$_KNOWLEDGE_SCRIPT" verify --repo-root "$_REPO_ROOT" --rev "$_REVIEW_HEAD" \
       --report "$_REVIEW_TMP_DIR/$engine.verify.json" \
@@ -44,17 +44,17 @@ fi
 
 ## 步驟 7：覆蓋表
 
-先寫等級與理由。`deep` 時四個引擎各看不同焦點，同意的數量不是重點，先確認每個焦點都有人看過；`standard` 時跨檔契約由 Codex 看，REVIEW.md 安全與資料契約、diff 內邏輯由 AI 自己查，覆蓋表標「AI 查核」；`light` 時三個焦點都標「AI 查核」：
+先寫等級與理由。`deep` 時三個引擎各看不同焦點，同意的數量不是重點，先確認每個焦點都有人看過；`standard` 時跨檔契約由 Codex 看，REVIEW.md 安全與資料契約、diff 內邏輯由 AI 自己查，覆蓋表標「AI 查核」；`light` 時三個焦點都標「AI 查核」：
 
 ```
 COVERAGE:
   跨檔契約（Codex）:               完成／未執行（原因）／改由 <引擎> 重跑
   REVIEW.md 安全與資料契約（Claude）: 完成／未執行（原因）／改由 <引擎> 重跑
-  diff 內邏輯（OMP、OpenCode）:      完成／未執行（原因）
+  diff 內邏輯（OMP）:              完成／未執行（原因）／改由 <引擎> 重跑
   覆蓋缺口: [沒有任何引擎完成的焦點，或引擎完成了但讀不到該焦點需要的檔案；不能寫成通過]
 ```
 
-同一焦點有兩個引擎時，可以參考兩邊是否都回報同一問題，但只用來排序。
+每個焦點平常只有一個引擎；焦點改派重跑而有兩份輸出時，可以參考兩邊是否都回報同一問題，但只用來排序。
 
 ## 步驟 8：處理問題
 
