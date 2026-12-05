@@ -1,6 +1,20 @@
 # OMP 免費 reviewer 選型實測
 
-## 2026-12-01 重選（現行）
+## 2026-12-02 重選（現行）
+
+起因：主力 `particle-ai/particle-1:free` 在 daodao#594 的本機 review 回 404「This model is unavailable for free. The paid version is available now」，備援也落空到第三順位才跑完。當次 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 有 10 個 `:free`，新出現的只有 `scaledown/toolcall:free`；其餘是先前已實測不採用的（nemotron-3-ultra、lightning、nano-omni、flint、gemma-4、lfm 1.7B）。以 [omp-model-fixtures/run-eval.sh](omp-model-fixtures/run-eval.sh) 跑同四個 fixture，三個模型並行。
+
+| OpenRouter model ID | auth | clean | async | decoy | 中位秒（範圍） | 決定 |
+|---|---:|---:|---:|---:|---:|---|
+| `nvidia/nemotron-3.5-super-vl:free` | 5/5 | 3/3 | 3/3 | 2/2 | 3（1–12） | 主力：本輪全對；四輪 auth 20/20、誘餌 5/8 |
+| `baidu/ernie-5.5-flash-preview:free` | 5/5 | 2/3 | 3/3 | 2/2 | 3（2–56） | 備援：乾淨題 1 次遇 429 後輸出捏造的工具執行結果（含「已回報 QA」），算格式違規 |
+| `scaledown/toolcall:free` | 0/4 未執行 | — | — | — | 逾時（180–201） | 不採用：4 次都是 provider 502 重試到逾時，停止後續跑次 |
+
+鏈縮成兩段。super-vl 前幾輪的誤報都在乾淨／誘餌題，本輪沒有再現，排主力主要因為唯一一個從未漏報缺陷題的模型；誤報仍由步驟 6 查證過濾。免費引擎維持「補充」定位。原始輸出未入庫（本機 scratchpad），判定規則同下方「方法」。
+
+---
+
+## 2026-12-01 重選（歷史）
 
 起因：主力 `inclusionai/ling-3.2-flash:free` 在 daodao#592 的本機 review 回 404「This model is unavailable for free. The paid version is available now」，已不在 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 免費目錄。當次目錄 10 個 `:free`（皆宣告支援 tools），沒有 11-23 之後的新模型，所以只重跑既有候選：鏈上的 particle、super-vl，以及 11-23 移出、唯一不同 provider 的 ernie。以 [omp-model-fixtures/run-eval.sh](omp-model-fixtures/run-eval.sh) 跑同四個 fixture，三個模型並行。
 

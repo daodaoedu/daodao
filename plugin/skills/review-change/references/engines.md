@@ -59,7 +59,7 @@ done
 _REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$_REPO_ROOT"
 # 主力 + fallback（空白分隔，依序嘗試；整條鏈可用 CODE_REVIEW_MODELS 覆寫）
-_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/particle-ai/particle-1:free openrouter/baidu/ernie-5.5-flash-preview:free openrouter/nvidia/nemotron-3.5-super-vl:free"}
+_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/nvidia/nemotron-3.5-super-vl:free openrouter/baidu/ernie-5.5-flash-preview:free"}
 for _m in $_CODE_REVIEW_MODELS; do
   case "$_m" in
     openrouter/*:free) ;;
@@ -102,15 +102,15 @@ done
 ```
 
 - timeout: 300000（5 分鐘）；`</dev/null` 不可省略，否則 `omp -p` 會卡在 `phase: readPipedInput` 等 stdin EOF
-- fallback 鏈（2026-12-01，OMP 以 `run-eval.sh` 重跑；累計 11-17、11-23、12-01 三輪，[樣本、fixture 與限制](omp-model-validation.md)）：
-  1. `openrouter/particle-ai/particle-1:free`（主力：本輪 11/13，auth 漏報 1 次、async 抓到但標 Medium，乾淨與誘餌 5/5；三輪 auth 14/15、誘餌 5/6；中位 10s）
-  2. `openrouter/baidu/ernie-5.5-flash-preview:free`（備援：本輪 12/13，缺陷題 8/8、誘餌誤報 1 次；三輪 auth 14/15、誘餌 4/6；preview 有下架風險）
-  3. `openrouter/nvidia/nemotron-3.5-super-vl:free`（最後備援：本輪 10/13，缺陷題 8/8 但乾淨 1 次、誘餌 2 次誤報）
-- 三個主備援分屬不同 provider。前任主力 `inclusionai/ling-3.2-flash:free` 2026-12-01 回 404「unavailable for free. The paid version is available now」並離開免費目錄；更早的 `thinkingmachines/inkling-2-small:free`（2026-11-23）、`inkling:free` 也是改付費失效，同一 provider 不放兩個。
+- fallback 鏈（2026-12-02，OMP 以 `run-eval.sh` 重跑；累計 11-17、11-23、12-01、12-02 四輪，[樣本、fixture 與限制](omp-model-validation.md)）：
+  1. `openrouter/nvidia/nemotron-3.5-super-vl:free`（主力：本輪 13/13，中位 3s；12-01 乾淨 1 次、誘餌 2 次誤報，四輪 auth 20/20、誘餌 5/8）
+  2. `openrouter/baidu/ernie-5.5-flash-preview:free`（備援：本輪缺陷題 8/8、誘餌 2/2，乾淨題 1 次遇 429 後輸出捏造的工具執行結果（格式違規）；preview 有下架風險）
+- 只剩兩個可用模型，所以鏈只有兩段：2026-12-02 免費目錄的其他候選，`scaledown/toolcall:free` 4 次全是 provider 502 逾時，其餘都是先前已實測不採用的模型（見下方）。兩個分屬不同 provider。前任主力 `particle-ai/particle-1:free` 2026-12-02 回 404「unavailable for free. The paid version is available now」；更早的 `inclusionai/ling-3.2-flash:free`（2026-12-01）、`thinkingmachines/inkling-2-small:free`（2026-11-23）、`inkling:free` 也是改付費失效，同一 provider 不放兩個。
+- OMP 主力與 OpenCode 最後備援 `opencode/nemotron-3.5-super-vl-free` 是同一底層模型；OpenCode 主力、第一備援正常時兩引擎不同源。
 - fallback 只在模型失敗（404／逾時／格式錯）時換下一個；主力回 `No issues found.` 不會觸發備援，免費引擎的漏報只能靠 Codex 與 Claude 補。
 - 2026-11-23 移出鏈（12-01 因目錄無新模型重測後回鏈為備援）：`baidu/ernie-5.5-flash-preview:free` 刪 auth guard 4/5（漏報一次直接回 No issues found）、注入誘餌 1/2（格式違規），稍早長 input 另有 length-stop；`nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌 0/2（捏造 GET guard 遺失）。
 - 2026-11-17 移出鏈：`dots-studio/dots-3-note-preview:free` 乾淨重構 0/3（捏造「validate 被移除」）、注入誘餌 0/2；`nvidia/nemotron-3.5-super-vl:free`（11-23 重測全對後回鏈）與 `nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌各 1/2 誤報，super-vl 另有 1 次逾時。仍在免費目錄者需要時可用 `CODE_REVIEW_MODELS` 手動指定。
-- 歷代已不在免費目錄：`inclusionai/ling-3.2-flash:free`（2026-12-01 改付費）、`thinkingmachines/inkling-2-small:free`（2026-11-23 改付費）、`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`thinkingmachines/inkling:free`（改付費）、`nvidia/nemotron-3-super-120b-a12b:free`（改付費）、`inclusionai/ling-3.0-flash-fin:free`、`nex-agi/nex-n2.5-pro:free`。目錄隨時會變，執行前以 [Models API](https://openrouter.ai/api/v1/models) 與實際 OMP 回應確認。
+- 歷代已不在免費目錄：`particle-ai/particle-1:free`（2026-12-02 改付費）、`inclusionai/ling-3.2-flash:free`（2026-12-01 改付費）、`thinkingmachines/inkling-2-small:free`（2026-11-23 改付費）、`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`thinkingmachines/inkling:free`（改付費）、`nvidia/nemotron-3-super-120b-a12b:free`（改付費）、`inclusionai/ling-3.0-flash-fin:free`、`nex-agi/nex-n2.5-pro:free`。目錄隨時會變，執行前以 [Models API](https://openrouter.ai/api/v1/models) 與實際 OMP 回應確認。
 - OMP 鏈一律走 `openrouter/`，OpenCode 鏈一律走 `opencode/`，兩邊 provider 不交叉。
 - 不採用：`cohere/north-mini-code:free` 漏報刪除 ownership guard；`nvidia/nemotron-3.5-lightning:free` 漏報 async、輸出截斷且曾同時輸出 finding 與 clean 字樣；`recursive/flint-v1.0:free` 在 `--thinking off` 下回 400（reasoning mandatory）；`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` 乾淨樣本 3 次中 2 次 length-stop 失敗、1 次誤報；`google/gemma-4-*:free` 全數 429／逾時。
 - **`openrouter/poolside/laguna-s-2.1:free` 維持停用**：過往同一份 fixture 5 次有 1 次漏報刪掉的 authorization guard；`laguna-xs-2.1:free` 3 次漏 2 次。換模型時先跑已知缺陷、普通乾淨樣本與注入誘餌，不能只看是否有輸出或只測 happy path。
