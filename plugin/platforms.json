@@ -267,6 +267,18 @@
         "gh",
         "runtests"
       ]
+    },
+    "release-prod": {
+      "requires": [
+        "bash",
+        "filesystem",
+        "git",
+        "gh"
+      ],
+      "optional": [
+        "browser",
+        "db"
+      ]
     }
   }
 }

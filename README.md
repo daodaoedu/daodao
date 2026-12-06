@@ -65,6 +65,7 @@ git submodule update --remote
 | `/review-change` | Push 前本地 code review（依變更風險分級：文件不跑引擎、一般變更跑 Codex、高風險跑三引擎；查證為誤判的 finding 記進誤判知識庫） |
 | `/collect-pr-feedback` | 收集 PR 上所有 review 回饋（含收割 `/fp` 回覆進誤判知識庫） |
 | `/verify-deploy` | merge 後查核部署、dev 冒煙，移卡交 PM 驗收 |
+| `/release-prod` | 發版到正式站（整批 release 或單項 hotfix），步驟見 [發版手冊](plugin/docs/release-runbook.md) |
 | `/test-acceptance` | PM 驗收：照請驗收留言在 dev 實測、截圖，回報 pass／fail |
 | `/move-board-card` | Planning board 狀態操作與稽核 |
 | `/notify-related-issue` | 依 PR 與驗收狀態草擬關聯 Issue 更新 |
