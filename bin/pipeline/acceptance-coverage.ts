@@ -4,6 +4,8 @@ import { z } from "zod";
 import { frCoverageSchema, frdAttestationValid, hasExactV2Record, lintFrCoverage } from "./acceptance-fr-coverage.js";
 import { passedOriginalRows } from "./acceptance-fr-contract.js";
 import type { ReviewedFrdSnapshot } from "./acceptance-fr-contract.js";
+import { carryFields, draftDeclaresCarryover, lintCarry, PM_LOGIN, type CarryContext, type PmReport } from "./acceptance-carryover.js";
+export { PM_LOGIN, type CarryContext, type MergedPr, type PmReport } from "./acceptance-carryover.js";
 
 export const acceptanceDigest = (text: string): string => createHash("sha256").update(text).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -14,6 +16,8 @@ const disposition = z.discriminatedUnion("kind", [
   z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("pm-steps"), steps: z.array(pmStep).min(1) }).strict(),
   z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("pending"), reason: z.string().trim().min(1) }).strict(),
   z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("engineering-only"), commentId: z.number().int().positive() }).strict(),
+  // 沿用先前 PM PASS 必須逐條明寫：哪一份報告、為什麼之後的改動沒影響、工程在哪則留言重跑過。
+  z.object({ ac: z.string().regex(tableRequirementId), ...carryFields }).strict(),
 ]);
 export const acceptanceCoverageV1Schema = z.object({
   schemaVersion: z.literal(1),
@@ -26,7 +30,7 @@ export const acceptanceCoverageV1Schema = z.object({
 export const acceptanceCoverageSchema = z.union([acceptanceCoverageV1Schema, frCoverageSchema]);
 export type AcceptanceCoverage = z.infer<typeof acceptanceCoverageSchema>;
 export type CoverageSource = { url: string; body: string; frd?: ReviewedFrdSnapshot };
-export type EngineeringEvidence = { body: string; issue_url: string; permission: string };
+export type EngineeringEvidence = { body: string; issue_url: string; permission: string; created_at?: string };
 export type CoverageResult = { findings: string[]; fullCoverage: boolean; required: string[] };
 
 /** Examples/comments are data, not normative tables, PM steps or observed results. */
@@ -87,7 +91,8 @@ function isEngineeringOnly(body: string, ac: string): boolean {
   return false;
 }
 
-function passedAcRows(body: string, ac: string): boolean {
+/** undefined = a table shape we cannot read safely; [] = the AC has no result row. */
+function acResults(body: string, ac: string): string[] | undefined {
   const lines = markdownLines(body);
   const results: string[] = [];
   for (let i = 0; i < lines.length - 1; i++) {
@@ -95,19 +100,19 @@ function passedAcRows(body: string, ac: string): boolean {
     const candidate = text.replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
     // Unsupported Markdown tables must not hide a FAIL behind canonical PASS rows.
     if (!/^\|.*\|$/.test(text)) {
-      if (candidate.includes("結果") && candidate.some(cell => /\b(?:AC|TP)\b/.test(cell))) return false;
+      if (candidate.includes("結果") && candidate.some(cell => /\b(?:AC|TP)\b/.test(cell))) return undefined;
       continue;
     }
     const cells = (line: string) => line.trim().split("|").slice(1, -1).map(cell => cell.trim());
     const header = cells(lines[i]);
     const resultColumns = header.flatMap((cell, index) => cell === "結果" ? [index] : []);
-    if (resultColumns.length > 1) return false;
+    if (resultColumns.length > 1) return undefined;
     if (resultColumns.length === 0) continue;
     const resultColumn = resultColumns[0];
     const identifierColumns = header.flatMap((cell, index) => /\b(?:AC|TP)\b/.test(cell) ? [index] : []);
     if (identifierColumns.length !== 1) {
       // A second identifier column must not hide contradictory results for the same requirement.
-      if (identifierColumns.length > 1) return false;
+      if (identifierColumns.length > 1) return undefined;
       continue;
     }
     const acColumn = identifierColumns[0];
@@ -118,11 +123,30 @@ function passedAcRows(body: string, ac: string): boolean {
       const row = cells(lines[i]);
       if (new RegExp(`(?<![A-Za-z0-9_-])${ac}(?![A-Za-z0-9_-])`).test(row[acColumn] ?? "")) results.push(row.length === header.length ? row[resultColumn] : "invalid");
     }
-    if (i < lines.length && lines[i].trim() && lines[i].includes("|")) return false;
+    if (i < lines.length && lines[i].trim() && lines[i].includes("|")) return undefined;
     i--;
   }
-  return results.length > 0 && results.every(result => result === "PASS");
+  return results;
 }
+
+function passedAcRows(body: string, ac: string): boolean {
+  const results = acResults(body, ac);
+  return !!results && results.length > 0 && results.every(result => result === "PASS");
+}
+
+/** 報告裡至少要有一張讀得懂的逐 AC 結果表，才能判斷它涵蓋了哪些 AC。 */
+function hasResultTable(body: string): boolean {
+  const lines = markdownLines(body);
+  const cells = (line: string) => line.trim().split("|").slice(1, -1).map(cell => cell.trim());
+  return lines.some((line, index) => {
+    if (!/^\|.*\|$/.test(line.trim())) return false;
+    const header = cells(line);
+    const delimiter = cells(lines[index + 1] ?? "");
+    return header.includes("結果") && header.some(cell => /\b(?:AC|TP)\b/.test(cell))
+      && delimiter.length === header.length && delimiter.every(cell => /^:?-{3,}:?$/.test(cell));
+  });
+}
+
 
 /** Keep full numbered line bytes bound to coverage; the AC must also be visible in its PM step. */
 export function acceptanceStepLines(body: string): Map<number, string> {
@@ -144,12 +168,12 @@ export function acceptanceStepLines(body: string): Map<number, string> {
   return result;
 }
 
-export function lintAcceptanceCoverage(source: CoverageSource, body: string, value: unknown, engineeringEvidence: Record<number, EngineeringEvidence> = {}): CoverageResult {
+export function lintAcceptanceCoverage(source: CoverageSource, body: string, value: unknown, engineeringEvidence: Record<number, EngineeringEvidence> = {}, carry: CarryContext = { reports: [] }): CoverageResult {
   const parsed = acceptanceCoverageSchema.safeParse(value);
-  if (!parsed.success) return { findings: ["coverage schema invalid: every AC needs pm-steps, explicit pending, or source-classified engineering-only evidence; prior PASS is not automatically accepted"], fullCoverage: false, required: [] };
+  if (!parsed.success) return { findings: ["coverage schema invalid: every AC needs pm-steps, explicit pending, source-classified engineering-only evidence, or an explicit prior-pm-pass with report, reason and recheck; prior PASS is not automatically accepted"], fullCoverage: false, required: [] };
   const coverage = parsed.data;
   if (coverage.schemaVersion === 2) {
-    try { return lintFrCoverage(source, body, coverage, engineeringEvidence, acceptanceStepLines(body)); }
+    try { return lintFrCoverage(source, body, coverage, engineeringEvidence, acceptanceStepLines(body), carry); }
     catch (error) { return { findings: [String(error)], fullCoverage: false, required: [] }; }
   }
   const findings: string[] = [];
@@ -177,6 +201,17 @@ export function lintAcceptanceCoverage(source: CoverageSource, body: string, val
         || !passedAcRows(evidence.body, item.ac)) findings.push(`${item.ac} needs fetched engineer PASS evidence bound to original source`);
       continue;
     }
+    if (item.kind === "prior-pm-pass") {
+      const recheck = engineeringEvidence[item.recheckCommentId];
+      const notContradicted = (text: string) => { const results = acResults(text, item.ac); return !!results && results.every(result => result === "PASS"); };
+      findings.push(...lintCarry({
+        id: item.ac, item, issueApi: source.url.replace("https://github.com/", "https://api.github.com/repos/"), context: carry, recheck,
+        recheckPasses: !!recheck && recheck.body.includes(`<!-- daodao:engineering-evidence source_sha256=${acceptanceDigest(source.body)} -->`) && passedAcRows(recheck.body, item.ac),
+        passes: text => passedAcRows(text, item.ac), notContradicted, hasResultTable,
+        declaredInDraft: draftDeclaresCarryover(markdownLines(body), item.ac),
+      }));
+      continue;
+    }
     const usedSteps = new Set<number>();
     for (const step of item.steps) {
       if (usedSteps.has(step.number)) findings.push(`${item.ac} repeats PM step ${step.number}`);
@@ -197,13 +232,14 @@ export function lintAcceptanceClosure(
   spec: { body: string; id?: number },
   latest: { reportId: number; specId: number },
   engineeringEvidence: Record<number, EngineeringEvidence> = {},
+  carry: CarryContext = { reports: [] },
 ): string[] {
-  const result = lintAcceptanceCoverage(source, body, value, engineeringEvidence);
+  const result = lintAcceptanceCoverage(source, body, value, engineeringEvidence, carry);
   const findings = [...result.findings];
   if (!result.fullCoverage) findings.push("partial or incomplete coverage cannot close the issue");
   if (latest.specId !== spec.id) findings.push("a newer acceptance request supersedes this spec");
   if (latest.reportId !== report.id) findings.push("a newer acceptance report supersedes this result");
-  if (report.user?.login !== "peggy1213-create") findings.push("closure requires the actual PM report author");
+  if (report.user?.login !== PM_LOGIN) findings.push("closure requires the actual PM report author");
   const expectedApiIssue = source.url.replace("https://github.com/", "https://api.github.com/repos/");
   if (report.issue_url !== expectedApiIssue) findings.push("PM report belongs to another issue");
   if (spec.body !== body) findings.push("PM report spec differs from the frozen handoff draft");
@@ -218,20 +254,29 @@ export function lintAcceptanceClosure(
     if (!hasExactV2Record(report.body, "acceptance-report", `<!-- daodao:acceptance-report spec=${spec.id} result=PASS -->`)) findings.push("v2 PM report requires an exact first-line PASS marker for this spec");
     if (!frdAttestationValid(source, v2, engineeringEvidence)) findings.push("FR/TP closure rejects an unattested or changed local FRD snapshot");
     for (const fr of result.required) {
-      if (v2.dispositions.some(item => item.requirementId === fr && item.kind === "engineering-only")) {
+      const kind = v2.dispositions.find(item => item.requirementId === fr)?.kind;
+      if (kind === "engineering-only" || kind === "prior-pm-pass") {
+        // 工程驗收項與沿用項這輪不必出現在報告；出現了就不能是非 PASS。
         if (!passedOriginalRows(report.body, fr, "FR", true)) findings.push(`${fr} has contradictory PM report rows`);
         continue;
       }
       if (!passedOriginalRows(report.body, fr, "FR")) findings.push(`${fr} has no complete PM PASS rows`);
     }
     for (const tp of v2.testPoints) {
-      if (tp.kind === "engineering-only") {
+      if (tp.kind === "engineering-only" || tp.kind === "prior-pm-pass") {
         if (!passedOriginalRows(report.body, tp.testPointId, "TP", true)) findings.push(`${tp.testPointId} has contradictory PM report rows`);
       } else if (!passedOriginalRows(report.body, tp.testPointId, "TP")) findings.push(`${tp.testPointId} has no complete PM PASS rows`);
     }
   } else {
     for (const ac of result.required) {
-      if (coverage.success && coverage.data.schemaVersion === 1 && coverage.data.dispositions.some(item => item.ac === ac && item.kind === "engineering-only")) continue;
+      const item = coverage.success && coverage.data.schemaVersion === 1 ? coverage.data.dispositions.find(entry => entry.ac === ac) : undefined;
+      if (item?.kind === "engineering-only") continue;
+      if (item?.kind === "prior-pm-pass") {
+        // 沿用的 AC 這輪不用重驗；但 PM 這輪若對它寫了非 PASS，舊 PASS 不算數。
+        const results = acResults(report.body, ac);
+        if (!results || results.some(entry => entry !== "PASS")) findings.push(`${ac} carried-over PASS is contradicted by this PM report`);
+        continue;
+      }
       if (!passedAcRows(report.body, ac)) findings.push(`${ac} has no complete PM PASS rows`);
     }
   }

@@ -18,7 +18,7 @@ export default {
       await h.page.evaluate(() => localStorage.setItem("_userinfo", JSON.stringify({ _id: "<users.external_id>", id: 2 })));
     },
   },
-  auth: { cookie: "auth_token", tokenFile: "~/.claude/projects/-Users-xiaoxu-Projects-daodao/dev-jwt.txt", domain: "localhost" },
+  auth: { cookie: "auth_token", tokenFile: "~/.config/daodao/dev-jwt", domain: "localhost" },
   viewport: { width: 1280, height: 900 },
   categories: {
     required: ["shell", "card", "button", "input", "dialog", "table", "badge", "filter", "empty"],

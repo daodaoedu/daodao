@@ -240,6 +240,14 @@ t=$(make_task daodao-f2e "$(task_md verified '核心旅程不適用：' '- none'
 printf '%s\n' "$GOOD_BODY" > "$t/notes/body.md"
 code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
 expect_block "不適用聲明沒原因" "$code" "沒有具體原因"
+# 7b. UI repo：不適用只免矩陣，body 沒有驗證報告連結 → 擋（daodao-f2e #1307）
+t=$(make_task daodao-f2e "$(task_md verified '核心旅程不適用：純 CSS 對齊，diff 未碰任何 form／mutation／controller' '- none')")
+printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊/' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
+expect_block "UI repo 不適用但沒報告連結" "$code" "不免畫面證據"
+printf '%s\n' "$GOOD_BODY" | sed 's#^- 驗證報告:.*#核心旅程不適用：純 CSS 對齊\n![前後對照](https://github.com/user-attachments/assets/0f1e2d3c-aaaa-bbbb-cccc-1234567890ab)#' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
+expect_pass "UI repo 不適用＋PR 內截圖可放行" "$code"
 
 # 8. Deferred 項目沒開卡 → 擋
 t=$(make_task daodao-f2e "$(task_md verified "$GOOD_MATRIX" '- 驗證紅框取代 toast（之後再做）')")
@@ -684,6 +692,16 @@ code=$(run_hook "$repo" "gh pr edit 7 --body-file $SANDBOX/new-body.md")
 expect_pass "gh pr edit：用齊備的新 body 補救舊 body 要放行" "$code"
 code=$(run_hook "$repo" "gh pr edit 7 --add-label bug")
 expect_pass "gh pr edit 沒改 body 不檢查" "$code"
+
+# UI repo 重檢：既有 PR 把報告換成「不適用」也要擋（review 發現重檢路徑沒判 UI repo）
+NA_NO_REPORT=$(printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊/')
+printf '%s\n' "$NA_NO_REPORT" > "$SANDBOX/new-body.md"
+code=$(run_hook "$repo" "gh pr edit 7 --body-file $SANDBOX/new-body.md")
+expect_block "gh pr edit：UI repo 新 body 只寫不適用、沒報告要擋" "$code" "不免畫面證據"
+stub_pr OPEN "$NA_NO_REPORT"
+code=$(run_hook "$repo" "git push")
+expect_block "push：UI repo 既有 PR 只寫不適用、沒報告要擋" "$code" "不免畫面證據"
+stub_pr OPEN "$GOOD_BODY"
 
 # 不是 daodaoedu 的 repo：完全不打 gh
 other="$SANDBOX/plain/other"

@@ -165,6 +165,22 @@ Owner 可以在 claude.ai 的 Organization settings → Plugins 用 GitHub sync 
 不會出現在 claude.ai**，不能拿來當 CI 推送管道。`syncClaudeAiPlugins` 也只有
 claude.ai → Claude Code 單向下載，沒有反向推送。
 
+## 在哪裡跑 develop、新成員設定
+
+**develop 請在自己的電腦上跑**：終端機／IDE、Claude Desktop 開 session 時選 **Local**，或在網頁、手機用 [Remote Control](https://code.claude.com/docs/en/remote-control) 遙控本機 session。這三種都跟平常完全一樣，不用額外設定。
+
+不要選 Desktop 的 **Cloud**、在 claude.ai/code 直接開新 session，或把 session「移到雲端」：雲端 VM 沒有本機的憑證、plugin 與 GraphQL，daodao-f2e #1307 就是這樣漏掉驗證報告。真的要在雲端跑，另見 [雲端環境設定](skills/develop/references/cloud-session.md)（選用，要先設定 plugin、GitHub MCP、secret 等）。
+
+本機一次性設定，照順序做完、`pnpm -s dev:doctor` 全綠才開工：
+
+1. `git clone https://github.com/daodaoedu/daodao && cd daodao && git submodule update --init && pnpm install`
+2. `brew install gh jq rclone`，`gh auth login -s project`（沒有 `project` scope 不能移卡）
+3. 安裝 plugin：見上方「安裝」，開 auto-update
+4. `npx playwright install chromium`
+5. 向維護者索取 dev-login secret，存到 `~/.config/daodao/dev-login-secret`（`chmod 600`）；自己的信箱存到 `~/.config/daodao/qa-email`（dev 冒煙建帳號用 plus 別名）
+6. 驗證報告上傳：照 [verify-report.md](skills/develop/references/verify-report.md)「一次性設定」建 rclone `gdrive` remote
+7. `pnpm -s dev:doctor`
+
 ## 更新
 
 改流程的人不需要管版號：改到 `plugin/` 的 PR merge 後，`plugin-release.yml` 自動產生
