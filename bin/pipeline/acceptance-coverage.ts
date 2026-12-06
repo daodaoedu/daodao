@@ -7,11 +7,13 @@ import type { ReviewedFrdSnapshot } from "./acceptance-fr-contract.js";
 
 export const acceptanceDigest = (text: string): string => createHash("sha256").update(text).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
+// Self-contained Required tables retain their original AC or TP identifiers; formal FR/TP sources use v2.
+const tableRequirementId = /^(?:AC|TP)-\d+$/;
 const pmStep = z.object({ number: z.number().int().positive(), sha256: digest }).strict();
 const disposition = z.discriminatedUnion("kind", [
-  z.object({ ac: z.string().regex(/^AC-\d+$/), kind: z.literal("pm-steps"), steps: z.array(pmStep).min(1) }).strict(),
-  z.object({ ac: z.string().regex(/^AC-\d+$/), kind: z.literal("pending"), reason: z.string().trim().min(1) }).strict(),
-  z.object({ ac: z.string().regex(/^AC-\d+$/), kind: z.literal("engineering-only"), commentId: z.number().int().positive() }).strict(),
+  z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("pm-steps"), steps: z.array(pmStep).min(1) }).strict(),
+  z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("pending"), reason: z.string().trim().min(1) }).strict(),
+  z.object({ ac: z.string().regex(tableRequirementId), kind: z.literal("engineering-only"), commentId: z.number().int().positive() }).strict(),
 ]);
 export const acceptanceCoverageV1Schema = z.object({
   schemaVersion: z.literal(1),
@@ -45,6 +47,7 @@ function markdownLines(body: string): string[] {
 /** Fail closed on missing/multiple contracts rather than guessing which prose is normative. */
 export function requiredAcceptanceIds(body: string): string[] {
   const lines = markdownLines(body);
+  if (lines.some(line => /^\|\s*FR ID\s*\|/.test(line))) throw new Error("formal FR/TP sources require the v2 source contract");
   const headers = lines.flatMap((line, index) => /^\|\s*AC ID\s*\|\s*Required\s*\|/i.test(line) ? [index] : []);
   if (headers.length !== 1) throw new Error("original issue needs exactly one AC ID / Required table");
   const headerCells = lines[headers[0]].split("|").slice(1, -1);
@@ -58,7 +61,7 @@ export function requiredAcceptanceIds(body: string): string[] {
     }
     const cells = lines[i].split("|").map(cell => cell.trim());
     if (cells.length !== headerCells.length + 2) throw new Error("original AC row differs from header shape");
-    if (!/^AC-\d+$/.test(cells[1] ?? "")) throw new Error("unrecognized AC identifier in original contract");
+    if (!tableRequirementId.test(cells[1] ?? "")) throw new Error("unrecognized AC identifier in original contract");
     if (/^yes$/i.test(cells[2])) ids.push(cells[1]);
     else if (!/^no$/i.test(cells[2])) throw new Error(`unrecognized Required value for ${cells[1]}`);
   }
@@ -88,19 +91,34 @@ function passedAcRows(body: string, ac: string): boolean {
   const lines = markdownLines(body);
   const results: string[] = [];
   for (let i = 0; i < lines.length - 1; i++) {
-    if (!lines[i].trim().startsWith("|")) continue;
+    const text = lines[i].trim();
+    const candidate = text.replace(/^\|/, "").replace(/\|$/, "").split("|").map(cell => cell.trim());
+    // Unsupported Markdown tables must not hide a FAIL behind canonical PASS rows.
+    if (!/^\|.*\|$/.test(text)) {
+      if (candidate.includes("結果") && candidate.some(cell => /\b(?:AC|TP)\b/.test(cell))) return false;
+      continue;
+    }
     const cells = (line: string) => line.trim().split("|").slice(1, -1).map(cell => cell.trim());
     const header = cells(lines[i]);
-    const acColumn = header.findIndex(cell => /\bAC\b/.test(cell));
-    const resultColumn = header.findIndex(cell => cell === "結果");
-    if (acColumn < 0 || resultColumn < 0) continue;
+    const resultColumns = header.flatMap((cell, index) => cell === "結果" ? [index] : []);
+    if (resultColumns.length > 1) return false;
+    if (resultColumns.length === 0) continue;
+    const resultColumn = resultColumns[0];
+    const identifierColumns = header.flatMap((cell, index) => /\b(?:AC|TP)\b/.test(cell) ? [index] : []);
+    if (identifierColumns.length !== 1) {
+      // A second identifier column must not hide contradictory results for the same requirement.
+      if (identifierColumns.length > 1) return false;
+      continue;
+    }
+    const acColumn = identifierColumns[0];
     const delimiter = cells(lines[i + 1]);
     if (delimiter.length !== header.length || !delimiter.every(cell => /^:?-{3,}:?$/.test(cell))) continue;
     i += 2;
     for (; i < lines.length && lines[i].trim().startsWith("|"); i++) {
       const row = cells(lines[i]);
-      if (new RegExp(`\\b${ac}\\b`).test(row[acColumn] ?? "")) results.push(row.length === header.length ? row[resultColumn] : "invalid");
+      if (new RegExp(`(?<![A-Za-z0-9_-])${ac}(?![A-Za-z0-9_-])`).test(row[acColumn] ?? "")) results.push(row.length === header.length ? row[resultColumn] : "invalid");
     }
+    if (i < lines.length && lines[i].trim() && lines[i].includes("|")) return false;
     i--;
   }
   return results.length > 0 && results.every(result => result === "PASS");
@@ -165,7 +183,7 @@ export function lintAcceptanceCoverage(source: CoverageSource, body: string, val
       usedSteps.add(step.number);
       const line = steps.get(step.number);
       if (!line || acceptanceDigest(line) !== step.sha256) findings.push(`${item.ac} PM step ${step.number} missing or changed`);
-      if (line && !new RegExp(`\\b${item.ac}\\b`).test(line)) findings.push(`${item.ac} must be explicitly mapped in PM step ${step.number}`);
+      if (line && !new RegExp(`(?<![A-Za-z0-9_-])${item.ac}(?![A-Za-z0-9_-])`).test(line)) findings.push(`${item.ac} must be explicitly mapped in PM step ${step.number}`);
     }
   }
   for (const ac of required) if (!seen.has(ac)) findings.push(`missing disposition ${ac}`);

@@ -36,7 +36,7 @@ const source = JSON.parse(readFileSync(sourceFile, 'utf8'));
 const draft = readFileSync(draftFile, 'utf8');
 const steps = acceptanceStepLines(draft);
 const dispositions = requiredAcceptanceIds(source.body).map(ac => {
-  const mapped = [...steps].filter(([, line]) => line.match(/\bAC-\d+\b/g)?.includes(ac));
+  const mapped = [...steps].filter(([, line]) => line.match(/(?<![A-Za-z0-9_-])(?:AC|TP)-\d+(?![A-Za-z0-9_-])/g)?.includes(ac));
   return mapped.length
     ? { ac, kind: 'pm-steps', steps: mapped.map(([number, line]) => ({ number, sha256: acceptanceDigest(line) })) }
     : { ac, kind: 'pending', reason: '尚未提供本 AC 的 PM 操作與預期；不得用舊工程敘述代替' };
@@ -50,6 +50,8 @@ JS
 pnpm -s tsx bin/pipeline/acceptance-lint.ts "$HANDOFF_DRAFT" --issue "$ISSUE_NUMBER" --coverage "$COVERAGE_FILE"
 ```
 
+- 上方獨立 Required 表使用 schemaVersion 1；表頭維持 `AC ID | Required`，每列保留原始 `AC-*` 或 `TP-*` 編號（例如 #601 的 `TP-01`），coverage 的 `ac` 欄位保存相同原字串，不能重新編號。PM 結果表可用 `AC`／`TP` 作識別欄，且只能有一個識別欄及一個「結果」欄；漏項、FAIL／BLOCKED、步驟或來源變動仍不放行。
+- 帶正式 `FR ID` 契約表的來源必須走下方 schemaVersion 2，不得加入 v1 表或抽出 TP 子集繞過原始 FR／TP 與 FRD 來源確認。
 - 上方 AC 路徑使用 schemaVersion 1；issue 是中央 issue URL；source_sha256 是當下原 issue body 的 SHA-256；draft_sha256 綁定完整留言原文。
 - `pm-steps` 每項保存 numbered step 的完整行 SHA-256，且該行必須明列 AC ID。digest 只防止審核後文字漂移，不能代替語意審查。
 - `pending` 必須寫原因。`scope: partial` 可完成局部修復的交接格式檢查，但輸出明示 `not closure-ready`；PM 報告要列出原始未完成 AC，不能關 issue。
