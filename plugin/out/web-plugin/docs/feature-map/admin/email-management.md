@@ -19,7 +19,7 @@
 
 ## 測試帳號與前置條件
 - 角色：admin。
-- 手動發信會真的寄出：收件人只能用使用者指定的 QA 信箱（`~/.claude/projects/-Users-xiaoxu-Projects-daodao/qa-email.txt`，plus 別名），不可用 example.com 或不存在的地址（browser-verify.md:69）。「依標籤」可能一次寄給很多真實用戶，驗收不要用。
+- 手動發信會真的寄出：收件人只能用使用者指定的 QA 信箱（`~/.config/daodao/qa-email`，plus 別名），不可用 example.com 或不存在的地址（browser-verify.md:69）。「依標籤」可能一次寄給很多真實用戶，驗收不要用。
 - 只想確認某封信有沒有寄出：看「發送紀錄」或打 `GET /api/v1/admin/email/history?limit=50`，不必真的寄。
 
 ## 穩定的選擇器

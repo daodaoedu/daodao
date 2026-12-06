@@ -8,6 +8,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "tsx": "tsx",
+    "dev:doctor": "bash bin/doctor.sh",
     "plugin:build": "tsx plugin/scripts/build.ts",
     "plugin:check": "tsx plugin/scripts/build.ts --check",
     "plugin:zip": "tsx plugin/scripts/zip.ts",

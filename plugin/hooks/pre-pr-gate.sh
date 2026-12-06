@@ -181,6 +181,11 @@ EOF
     gate_fail "pr-body-evidence-missing" "$target" \
       "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…），也沒有「核心旅程不適用：<原因>」聲明。${hint:+
 $hint}"
+  elif [ "${is_ui_repo:-0}" = 1 ] && ! grep -E 'https?://' <<<"$evidence_section" | grep -q '報告'; then
+    # 「核心旅程不適用」只免旅程矩陣，UI repo 仍要畫面驗證報告（daodao-f2e #1307）
+    gate_fail "pr-body-evidence-missing" "$target" \
+      "❌ ${label}「## 驗證證據」沒有驗證報告連結：UI repo 的「核心旅程不適用」只免旅程矩陣，不免 verify 第 7 步的 Google 文件驗證報告。${hint:+
+$hint}"
   fi
 
   if read_access_problems=$(printf '%s\n' "$body_text" | python3 "$HOOKS_DIR/check-read-access-evidence.py" --scope pr 2>&1); then
@@ -208,6 +213,8 @@ if [ "$gate_mode" != create ]; then
   origin_url=$(git -C "$repo_path" remote get-url origin 2>/dev/null || true)
   grep -qiE 'github\.com[:/]daodaoedu/' <<<"$origin_url" || exit 0
   origin_repo=$(printf '%s' "$origin_url" | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  # 重檢路徑沒有任務資料夾可判斷 repo：從 origin 推 UI repo，閘門 5 的「不適用仍要報告」才會生效
+  case "${origin_repo##*/}" in daodao-f2e|daodao-admin-ui) is_ui_repo=1 ;; *) is_ui_repo=0 ;; esac
   recheck_hint="   這個檢查和 CI pr-evidence-gate 同一套規則；真的不適用時：DEV_TASK_SKIP_GATE=\"<原因>\" 再跑一次（會留痕）"
 
   if [ "$gate_mode" = edit ]; then

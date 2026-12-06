@@ -54,7 +54,7 @@ python3 plugin/hooks/check-post-merge-closeout.py begin \
    - **讀取權限旅程**：沿用同一組 fixture，核對目前登入的實際使用者 ID／角色與 membership，從使用者入口一路走到詳情、打卡／留言等受影響下游。依矩陣重驗本人、同範圍、範圍外、退出／移除及未登入；不適用角色保留具體理由。檢查原始回應的私人內容排除，不只看 200／403。快取適用時先成功讀取、確認命中，再撤權後重讀；期限適用時驗臨界當日與隔日。無法在 dev 安全造出時間邊界時，附真實 DB 邊界測試證據並明列部署後未重做項目，不假稱全旅程通過。
    - **原生 App 才適用**：核對可安裝 preview build／安裝連結、測試裝置與實際版本；OTA success／Expo web 僅是各自證據。
    - **2026-10-29 起 App 暫不由 PM 驗收**（沒有可安裝測試版，避免卡片一直卡在 Acceptance）：只改 App 的卡改走工程驗收——補掛 `acceptance:engineering`，冒煙（Expo web 或模擬器）全部 ✅ 就依第 5 步留「工程驗收通過」留言並關 issue，不進 Acceptance。網頁＋App 混合的卡照常交 PM，但交接留言的 PM 步驟只寫網頁，App 步驟放「已知限制／這次沒做的」並註明「App 暫不驗收」。規則見 move-board-card「誰驗收」。
-   - **測試帳號 email 只能用使用者指定的 QA 信箱**（`~/.claude/projects/-Users-xiaoxu-Projects-daodao/qa-email.txt`，plus 別名 `<base>+qa<issue#>@<domain>`）。dev 走真 SMTP，自己編的地址會把退信灌進維運信箱（#218 實例見 browser-verify.md §3a）。能用 `dev-login mode=user` 登既有帳號就別建新帳號。
+   - **測試帳號 email 只能用使用者指定的 QA 信箱**（`~/.config/daodao/qa-email`，plus 別名 `<base>+qa<issue#>@<domain>`）。dev 走真 SMTP，自己編的地址會把退信灌進維運信箱（#218 實例見 browser-verify.md §3a）。能用 `dev-login mode=user` 登既有帳號就別建新帳號。
    - **冒煙完清理測試資料**：本次新建的 QA 帳號先退訂 `PUT /users/me isSubscribeEmail=false`，再停用 `PUT /admin/users/<external_id>/status {"isActive":false}`；沿用共用 fixture／既有帳號時不停用或重設他人資料。刪掉本次建立的實踐等排程來源並回讀；清不掉的用明顯測試命名並在 comment 標明。
    - **改到共用資料要還原**：冒煙時改了共用的場次、模板、組織或 fixture（改名稱、加項目、改設定），先記下原值，測完改回並回讀；改不回去就在 comment 寫明改了什麼、原值是什麼。共用 dev 資料被改名或多出東西，是 PM 驗收受阻的第二大原因（#344 場次被改名、#216 多出模板、#332 fixture 少了第 5 天的資源）。
    - **每一筆都記進冒煙留言的「測試資料」表**（第 4 步）：建立了什麼、改了什麼、怎麼處理、回讀結果。沒建立也沒改就寫一行「未建立或改動資料」，不能空著。

@@ -10,13 +10,18 @@ Google Drive 的 `create_file` MCP 工具只吃 inline `base64Content`，沒有�
 
 ```bash
 brew install rclone
-rclone authorize "drive"   # 開瀏覽器走 OAuth，同意後把印出的 token JSON 存起來
-rclone config create gdrive drive scope=drive.file token='<上一步印出的 token JSON>'
+rclone authorize "drive" "$DAODAO_GDRIVE_CLIENT_ID" "$DAODAO_GDRIVE_CLIENT_SECRET"   # 開瀏覽器走 OAuth，同意後把印出的 token JSON 存起來
+rclone config create gdrive drive scope=drive.file \
+  client_id="$DAODAO_GDRIVE_CLIENT_ID" client_secret="$DAODAO_GDRIVE_CLIENT_SECRET" \
+  ${DAODAO_REPORT_TEAM_DRIVE:+team_drive=$DAODAO_REPORT_TEAM_DRIVE} \
+  token='<上一步印出的 token JSON>'
 ```
 
+- **client_id**：rclone 內建的共用 client_id 在 2026 年停用，新設定的人用島島的 OAuth client（`DAODAO_GDRIVE_CLIENT_ID`／`DAODAO_GDRIVE_CLIENT_SECRET`，向維護者索取，不進 repo）。還沒有團隊 client 時，照 <https://rclone.org/drive/#making-your-own-client-id> 自建，並把 OAuth 同意畫面發布為正式版（`drive.file` 是非敏感 scope，不需 Google 審查；停在測試版的 token 7 天就過期）
+- **team_drive**：有設 `DAODAO_REPORT_TEAM_DRIVE`（團隊共用雲端硬碟 ID）時，報告集中放在共用雲端硬碟，成員離開也不會讓 PR 裡的連結失效；沒設就放在個人雲端硬碟的 `dev-task-verify-reports/`。共用雲端硬碟若被管理員禁止「知道連結的人可看」，圖片會嵌不進去，要請管理員對該雲端硬碟放行
 - `scope=drive.file` 讓這個 remote 只能存取自己建立的檔案，不會拿到使用者整個 Drive 的權限
-- 用哪個 Google 帳號完成瀏覽器授權，之後上傳的檔案就屬於哪個帳號——確認跟平常開文件用的帳號一致，文件建立後就不用再分享
-- rclone 會提示共用的 Google client_id 將於 2026 年內停用；看到這個提示就照 <https://rclone.org/drive/#making-your-own-client-id> 建自己的 client_id，再用 `rclone config` 更新 `gdrive`
+- 用哪個 Google 帳號完成瀏覽器授權，之後上傳的檔案就屬於哪個帳號——確認跟平常開文件用的帳號一致
+- 設好後跑 `pnpm -s dev:doctor`，`gdrive` 那列要是 ✅
 
 ## 每個 task 的操作
 

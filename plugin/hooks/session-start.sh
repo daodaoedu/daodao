@@ -83,6 +83,14 @@ has_checkout() {
 echo "🏗️  daodao-guard v0.1.0"
 echo ""
 
+# === 0. 雲端 session 提示 ===
+# 雲端 session 能跑完整 develop，但要先設定雲端環境（中央 repo、dev-login network secret、Drive 環境變數），
+# 且 GitHub proxy 擋 GraphQL，移 Planning 卡要交接。daodao-f2e #1307 沒設定就跑，用「不適用」繞過驗證報告。
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+  echo "☁️  雲端 session：develop 建議改用 Desktop 的 Local 或 Remote Control（跟本機完全一樣，不用設定）。"
+  echo "   要留在雲端，先照 develop references/cloud-session.md 設定並跑 pnpm -s dev:doctor；缺能力就停在該步，不用「不適用」帶過。"
+fi
+
 # === 1. 偵測工作位置 ===
 GIT_ROOT=$(cd "$PROJECT_ROOT" && git rev-parse --show-toplevel 2>/dev/null) || true
 

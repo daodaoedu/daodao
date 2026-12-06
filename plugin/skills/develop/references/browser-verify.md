@@ -92,11 +92,11 @@ cd "$TASK/<repo>" && npx playwright screenshot --viewport-size=390,844 \
 
 **daodao 現成配方 A：dev-login 端點（部署後冒煙、要「全新帳號」時優先走這條）**
 
-`POST /api/v1/auth/dev-login`（[daodao#230](https://github.com/daodaoedu/daodao/issues/230)）只在 server-dev 掛載，需要 `DEV_LOGIN_SECRET`（放在 `~/.claude/projects/-Users-xiaoxu-Projects-daodao/dev-login-secret.txt`，缺了請使用者從 GitHub environment secret 抄一份；不進 repo、不貼對話）：
+`POST /api/v1/auth/dev-login`（[daodao#230](https://github.com/daodaoedu/daodao/issues/230)）只在 server-dev 掛載，需要 `DEV_LOGIN_SECRET`（環境變數 `DAODAO_DEV_LOGIN_SECRET`，或檔案 `~/.config/daodao/dev-login-secret`，權限 600；缺了請使用者從 daodao-server 的 GitHub environment secret 抄一份，`pnpm -s dev:doctor` 會檢查；不進 repo、不貼對話）：
 
 ```bash
-SECRET=$(cat ~/.claude/projects/-Users-xiaoxu-Projects-daodao/dev-login-secret.txt)
-QA=$(cat ~/.claude/projects/-Users-xiaoxu-Projects-daodao/qa-email.txt)   # 使用者指定的 QA 信箱；缺檔就問使用者要，不要自己編地址
+SECRET=${DAODAO_DEV_LOGIN_SECRET:-$(cat ~/.config/daodao/dev-login-secret)}
+QA=${DAODAO_QA_EMAIL:-$(cat ~/.config/daodao/qa-email)}   # 使用者指定的 QA 信箱；缺檔就問使用者要，不要自己編地址
 QA_ADDR="${QA%@*}+qa<issue#>@${QA#*@}"                                    # 例：name+qa218@gmail.com
 # temp：模擬「剛 Google 登入、尚未註冊」的新用戶 → 可直接跑 onboarding；同 email 重複呼叫回同一個 temp user
 curl -s -X POST https://server-dev.daodao.so/api/v1/auth/dev-login \
@@ -108,7 +108,7 @@ curl -s ... -d '{"email":"<既有 email>","mode":"user"}'
 
 回應 `data.token` 就是登入 cookie 的值（server-dev 的 cookie 名稱是 `auth_token_dev`，本機 server 預設 `auth_token`，由 `AUTH_COOKIE_NAME` 決定，見 daodaoedu/daodao#526），後續注入方式同下方步驟 3；`mode=user` 找不到 email 回 404，secret 錯回 401，prod 沒有這條路由（404）。
 
-**⚠️ 測試帳號的 email 只能用使用者指定的 QA 信箱**（`~/.claude/projects/-Users-xiaoxu-Projects-daodao/qa-email.txt`，一個任務一個 plus 別名 `<base>+qa<issue#>@<domain>`）。server-dev 走真 SMTP，**不存在的地址會產生退信灌進維運信箱**——2026-09-20 #218 冒煙用了 `qa+…@daodao.so`（該網域沒有 `qa@` 本體），寄出的 7 封驗證信／歡迎信／實踐信全部退信到使用者 Gmail。本機 server 沒設 SMTP 不會寄，所以「本機驗過」不代表 dev 安全。qa-email.txt 不存在就問使用者要，不要自己編地址、也不要用 `@example.com`（一樣會退信）。
+**⚠️ 測試帳號的 email 只能用使用者指定的 QA 信箱**（`~/.config/daodao/qa-email`，一個任務一個 plus 別名 `<base>+qa<issue#>@<domain>`）。server-dev 走真 SMTP，**不存在的地址會產生退信灌進維運信箱**——2026-09-20 #218 冒煙用了 `qa+…@daodao.so`（該網域沒有 `qa@` 本體），寄出的 7 封驗證信／歡迎信／實踐信全部退信到使用者 Gmail。本機 server 沒設 SMTP 不會寄，所以「本機驗過」不代表 dev 安全。`~/.config/daodao/qa-email` 不存在就問使用者要，不要自己編地址、也不要用 `@example.com`（一樣會退信）。
 
 不需要驗「註冊／寄信」本身時，優先 `mode=user` 登入既有帳號，完全不觸發信件鏈；只是想確認某封信有沒有寄出，用 superadmin token 查 `GET /api/v1/admin/email/history?limit=50`（看 `recipientEmail`／`emailType`／`status`），不必真的寄。
 
@@ -128,7 +128,7 @@ curl -s -X DELETE "$B/api/v1/practices/${PID}" -H "Authorization: Bearer $T"
 
 **daodao 現成配方 B：預存 JWT（既有使用者、本機 dev server）**：
 
-1. **讀取 JWT**：`~/.claude/projects/-Users-xiaoxu-Projects-daodao/dev-jwt.txt`（使用者預存的 JWT，過期時請使用者更新）
+1. **讀取 JWT**：`~/.config/daodao/dev-jwt`（使用者預存的 JWT，過期時請使用者更新）
 2. **確保 API 可達**：
    - 本地 server 在跑（`curl -s localhost:4000/api/v1/challenges`）→ 直接用
    - 沒跑 → 起 CORS 反向代理（見 memory `feedback-dev-login-jwt`），確認 `.env.local` 的 `NEXT_PUBLIC_API_URL=http://localhost:4000`
