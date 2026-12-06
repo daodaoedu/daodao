@@ -65,7 +65,7 @@ pnpm -s tsx bin/pipeline/acceptance-lint.ts "$HANDOFF_DRAFT" --issue "$ISSUE_NUM
 
   CLI 從 GitHub 讀回後全部成立才接受，任一項不成立該條就不算覆蓋：
   - `reportId` 是同一張 issue 上 PM 本人的正式報告，該 AC 的結果列全部是 PASS（報告整體可以是 BLOCKED 或 FAIL）。
-  - 那份報告之後，PM 沒有任何一份報告把這條 AC 寫成非 PASS。
+  - 那份報告之後，PM 沒有任何一份報告把這條 AC 寫成非 PASS；之後的報告若沒有逐 AC 結果表（只用文字描述），看不出推翻了哪幾條，一律視為推翻。
   - `recheckCommentId` 是那份報告之後、由有寫入權限的人發在同一張 issue 的工程證據留言，第一行是 `<!-- daodao:engineering-evidence source_sha256=<原始契約雜湊> -->`，且該 AC 有 PASS 列。重跑要在最後一次相關改動部署後做。
   - 交接稿有一行同時寫「沿用先前 PM 驗收」與該 AC 編號，PM 看得到才能反對。
   - `unaffected` 要寫具體原因（例如「這輪只補 dev 資料，沒有合併程式改動」）。CLI 只檢查有寫，無法判斷理由是否成立：改動碰到該 AC 涉及的頁面、資料或共用元件時不要聲明沿用，直接排進 PM 步驟。

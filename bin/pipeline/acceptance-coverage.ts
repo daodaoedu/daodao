@@ -138,6 +138,19 @@ function passedAcRows(body: string, ac: string): boolean {
   return !!results && results.length > 0 && results.every(result => result === "PASS");
 }
 
+/** 報告裡至少要有一張讀得懂的逐 AC 結果表，才能判斷它涵蓋了哪些 AC。 */
+function hasResultTable(body: string): boolean {
+  const lines = markdownLines(body);
+  const cells = (line: string) => line.trim().split("|").slice(1, -1).map(cell => cell.trim());
+  return lines.some((line, index) => {
+    if (!/^\|.*\|$/.test(line.trim())) return false;
+    const header = cells(line);
+    const delimiter = cells(lines[index + 1] ?? "");
+    return header.includes("結果") && header.some(cell => /\b(?:AC|TP)\b/.test(cell))
+      && delimiter.length === header.length && delimiter.every(cell => /^:?-{3,}:?$/.test(cell));
+  });
+}
+
 /** 沿用的 AC 要讓 PM 在交接稿上看得到，才有機會否決。 */
 function draftDeclaresCarryover(body: string, ac: string): boolean {
   const id = new RegExp(`(?<![A-Za-z0-9_-])${ac}(?![A-Za-z0-9_-])`);
@@ -208,7 +221,8 @@ export function lintAcceptanceCoverage(source: CoverageSource, body: string, val
       for (const later of pmReports) {
         if (later.id <= item.reportId || later.user?.login !== PM_LOGIN || later.issue_url !== issueApi) continue;
         const results = acResults(later.body, item.ac);
-        if (!results || results.some(result => result !== "PASS")) findings.push(`${item.ac} prior PASS is superseded by a later non-PASS row in PM report ${later.id}`);
+        // 沒有結果表的報告（只用文字描述）看不出推翻了哪幾條，一律當作推翻。
+        if (!hasResultTable(later.body) || !results || results.some(result => result !== "PASS")) findings.push(`${item.ac} prior PASS is superseded by a later non-PASS row in PM report ${later.id}`);
       }
       const recheck = engineeringEvidence[item.recheckCommentId];
       if (item.recheckCommentId <= item.reportId || !recheck || recheck.issue_url !== issueApi || !["write", "maintain", "admin"].includes(recheck.permission)

@@ -75,6 +75,17 @@ describe("carrying an earlier PM PASS into a partial re-acceptance", () => {
     for (const ac of carried) expect(result).toContain(`${ac} prior PASS is superseded by a later non-PASS row in PM report 7349597968`);
   });
 
+  it("drops a carried PASS when a later PM report has no readable result table to show what it covered", () => {
+    // 之後的報告只用文字寫「AC-01 壞了」而沒有結果表時，無法判斷哪些 AC 被推翻，不能當作沒事。
+    const prose: PmReport = { id: report1.id + 1, issue_url: issueApi, user: { login: "peggy1213-create" }, body: "<!-- daodao:acceptance-report spec=7348072868 result=FAIL -->\nAC-01 的背景又變回藍色了。" };
+    expect(findings(ledger(), [report1, prose]).join("\n")).toContain("AC-01 prior PASS is superseded by a later non-PASS row in PM report 7346416928");
+  });
+
+  it("keeps a carried PASS when a later PM report has a result table that does not mention the AC", () => {
+    const other: PmReport = { id: report1.id + 1, issue_url: issueApi, user: { login: "peggy1213-create" }, body: "<!-- daodao:acceptance-report spec=7348072868 result=BLOCKED -->\n| 步驟／AC | 結果 |\n|---|---|\n| 1／AC-04 | BLOCKED |" };
+    expect(findings(ledger(), [report1, other])).toEqual([]);
+  });
+
   it("requires an engineer recheck posted after the prior report, on this issue, with a PASS row for the AC", () => {
     const message = "prior PASS needs an engineer recheck posted after that report and bound to original source";
     const { [recheck]: _removed, ...withoutRecheck } = evidence();
