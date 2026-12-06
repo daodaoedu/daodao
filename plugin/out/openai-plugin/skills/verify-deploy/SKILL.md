@@ -188,7 +188,7 @@ Stop 入口只檢查明確綁定的本 session／task，放在 Git clean 判斷�
 
 ## 退回後重新交接（#471 防漏移卡）
 
-首次交接與重新請驗收共用完成條件。PM 卡完成修復／前置排除後，重新核對受影響 AC、指定帳號、資料還原、入口及手機 viewport；更新草稿並跑 acceptance-lint，重播與證據規則沿用 verify-deploy。發布重新請驗收留言後，執行 `pnpm -s tsx bin/pipeline/board.ts set <n> accept`，已排除受阻時一併使用 `--remove-label acceptance:blocked`。最後回讀最新留言 URL、Acceptance、issue OPEN、PM_LOGIN 指派及受阻 label 已移除，保存至 task 收尾證據，全部成立才可報「已重新交 PM」。發布成功但移卡失敗時保存 URL，標交接未完成，回讀後只補失敗步驟，不重發留言。
+首次交接與重新請驗收共用完成條件。PM 卡完成修復／前置排除後，重新核對受影響 AC、指定帳號、資料還原、入口及手機 viewport；更新草稿並跑 acceptance-lint，重播與證據規則沿用 verify-deploy。PM 已判 PASS 且這輪改動沒碰到的 AC，可依[覆蓋檢查的沿用條件](../test-acceptance/references/ac-coverage.md)逐條聲明，先重跑並留工程證據，交接稿列出沿用的 AC 編號；改動有碰到或說不出理由的，排進 PM 步驟重驗。發布重新請驗收留言後，執行 `pnpm -s tsx bin/pipeline/board.ts set <n> accept`，已排除受阻時一併使用 `--remove-label acceptance:blocked`。最後回讀最新留言 URL、Acceptance、issue OPEN、PM_LOGIN 指派及受阻 label 已移除，保存至 task 收尾證據，全部成立才可報「已重新交 PM」。發布成功但移卡失敗時保存 URL，標交接未完成，回讀後只補失敗步驟，不重發留言。
 
 驗收前置受阻留 Acceptance 並掛 acceptance:blocked，僅 AC 失敗進 Need Fix。audit 發現新請驗收留言晚於移進 Need Fix 且沒有更晚 FAIL／BLOCKED 時，立即報狀態矛盾，不等待 24 小時；只提醒查核，不自動移卡。較新的失敗或受阻不得被舊請驗收留言覆蓋。
 

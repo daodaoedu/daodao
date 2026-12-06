@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { lintAcceptanceComment, lintQuotedCopy } from "./acceptance.js";
-import { acceptanceCoverageSchema, type EngineeringEvidence, type CoverageSource, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
+import { acceptanceCoverageSchema, type EngineeringEvidence, type CoverageSource, type CarryContext, type PmReport, PM_LOGIN, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
 
 import { reviewedFrdSnapshotSchema } from "./acceptance-fr-contract.js";
 
@@ -65,18 +65,45 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
       const parsed = acceptanceCoverageSchema.safeParse(coverage);
       const commentIds = new Set<number>();
       if (parsed.success) {
-        for (const item of parsed.data.dispositions) if (item.kind === "engineering-only") commentIds.add(item.commentId);
+        for (const item of parsed.data.dispositions) {
+          if (item.kind === "engineering-only") commentIds.add(item.commentId);
+          if (item.kind === "prior-pm-pass") commentIds.add(item.recheckCommentId);
+        }
         if (parsed.data.schemaVersion === 2) {
-          for (const tp of parsed.data.testPoints) if (tp.kind === "engineering-only") commentIds.add(tp.commentId);
+          for (const tp of parsed.data.testPoints) {
+            if (tp.kind === "engineering-only") commentIds.add(tp.commentId);
+            if (tp.kind === "prior-pm-pass") commentIds.add(tp.recheckCommentId);
+          }
           if (parsed.data.frd.attestationCommentId) commentIds.add(parsed.data.frd.attestationCommentId);
         }
       }
       for (const id of commentIds) {
         const evidence = gh(["api", `repos/daodaoedu/daodao/issues/comments/${id}`]);
         const permission = gh(["api", `repos/daodaoedu/daodao/collaborators/${evidence.user.login}/permission`]);
-        engineeringEvidence[id] = { body: evidence.body, issue_url: evidence.issue_url, permission: permission.permission };
+        engineeringEvidence[id] = { body: evidence.body, issue_url: evidence.issue_url, permission: permission.permission, created_at: evidence.created_at };
       }
-      const result = lintAcceptanceCoverage(source, body, coverage, engineeringEvidence);
+      // 只有逐條聲明沿用時才多讀這些：舊 PASS、之後的報告、契約編輯時間與合併的 PR 都從 GitHub 讀回，不信任本機檔案。
+      const carry: CarryContext = { reports: [] };
+      const carries = parsed.success && (parsed.data.dispositions.some(item => item.kind === "prior-pm-pass")
+        || (parsed.data.schemaVersion === 2 && parsed.data.testPoints.some(item => item.kind === "prior-pm-pass")));
+      if (carries) {
+        const pages = gh(["api", `repos/daodaoedu/daodao/issues/${issue}/comments?per_page=100`, "--paginate", "--slurp"]);
+        carry.reports = pages.flat().filter((c: PmReport) => c.user?.login === PM_LOGIN && /<!--\s*daodao:acceptance-report\b/.test(c.body));
+        // 讀不到就留 undefined，沿用會被拒，不猜測。
+        try {
+          const edited = gh(["api", "graphql", "-f", `query=query{repository(owner:"daodaoedu",name:"daodao"){issue(number:${issue}){lastEditedAt}}}`]);
+          const issueNode = edited?.data?.repository?.issue;
+          if (issueNode && "lastEditedAt" in issueNode) carry.contractEditedAt = issueNode.lastEditedAt;
+        } catch { /* fail closed */ }
+        try {
+          const events = gh(["api", `repos/daodaoedu/daodao/issues/${issue}/timeline?per_page=100`, "--paginate", "--slurp"]).flat();
+          carry.mergedPrs = events.flatMap((event: { event?: string; source?: { issue?: { number: number; repository?: { name?: string }; pull_request?: { merged_at?: string | null } } } }) => {
+            const pr = event.event === "cross-referenced" ? event.source?.issue : undefined;
+            return pr?.pull_request?.merged_at && pr.repository?.name ? [{ repo: pr.repository.name, number: pr.number, merged_at: pr.pull_request.merged_at }] : [];
+          });
+        } catch { /* fail closed */ }
+      }
+      const result = lintAcceptanceCoverage(source, body, coverage, engineeringEvidence, carry);
       coverageFindings.push(...result.findings);
       coverageStatus = parsed.success && parsed.data.schemaVersion === 2
         ? (result.fullCoverage ? "full original FR/TP plan covered; PM execution pending; not closure-ready" : "partial FR/TP plan; PM execution/pending conditions remain; not closure-ready")
@@ -90,10 +117,10 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
           const pages = gh(["api", `repos/daodaoedu/daodao/issues/${issue}/comments?per_page=100`, "--paginate", "--slurp"]);
           const comments = pages.flat().sort((a: { created_at: string; id: number }, b: { created_at: string; id: number }) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
           const latest = {
-            reportId: comments.find((c: { body: string; user?: { login?: string } }) => c.user?.login === "peggy1213-create" && /<!--\s*daodao:acceptance-report\b/.test(c.body))?.id,
+            reportId: comments.find((c: { body: string; user?: { login?: string } }) => c.user?.login === PM_LOGIN && /<!--\s*daodao:acceptance-report\b/.test(c.body))?.id,
             specId: comments.find((c: { body: string }) => /<!--\s*daodao:acceptance-request\s*-->/.test(c.body))?.id,
           };
-          coverageFindings.push(...lintAcceptanceClosure(source, body, coverage, report, spec, latest, engineeringEvidence));
+          coverageFindings.push(...lintAcceptanceClosure(source, body, coverage, report, spec, latest, engineeringEvidence, carry));
           if (coverageFindings.length === 0) coverageStatus = parsed.success && parsed.data.schemaVersion === 2 ? "full original FR/TP PM PASS covered with authorized source attestation; closure-ready (manual GitHub bypass remains possible)" : "full Required AC PM PASS covered; closure-ready (manual GitHub bypass remains possible)";
         }
       }

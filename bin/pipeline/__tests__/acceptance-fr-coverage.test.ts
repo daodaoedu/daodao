@@ -344,3 +344,48 @@ describe("round6 unrelated table consumption ends at non-row blocks", () => {
   expect(close(completePlan(), report)).toContain("TP-028 has contradictory PM report rows");
  });
 });
+
+describe("carrying an earlier PM PASS for FR/TP sources", () => {
+ // 選一條 PM 驗收的 FR，且對應它的 TP 都只對應這一條，沿用時不會牽動其他 FR。
+ const carriedFr = frs.find(fr => !["FR-024", "FR-025"].includes(fr) && tps.some(tp => tp.requirementIds.includes(fr)) && tps.filter(tp => tp.requirementIds.includes(fr)).every(tp => tp.requirementIds.length === 1))!;
+ const carriedTps = tps.filter(tp => tp.requirementIds.includes(carriedFr)).map(tp => tp.testPointId);
+ const table = (ids: string[], prefix: "FR" | "TP") => `| ${prefix} ID | 結果 |\n|---|---|\n${ids.map(id => `| ${id} | PASS |`).join("\n")}`;
+ const priorReport = (id = 350) => ({ id, user: { login: "peggy1213-create" }, issue_url: apiIssue, created_at: "2026-12-01T10:00:00Z", body: `<!-- daodao:acceptance-report spec=90 result=BLOCKED -->\n${table([carriedFr], "FR")}\n\n${table(carriedTps, "TP")}` });
+ const recheckEvidence = () => ({ issue_url: apiIssue, permission: "write", created_at: "2026-12-02T10:00:00Z", body: `<!-- daodao:engineering-evidence source_sha256=${acceptanceDigest(issue.body)} frd_binding_sha256=${binding()} -->\n${table([carriedFr], "FR")}\n\n${table(carriedTps, "TP")}` });
+ function carryPlan(reportId = 350) {
+  const base = completePlan();
+  const body = `${base.body}- 沿用先前 PM 驗收（這輪不用重驗）：${[carriedFr, ...carriedTps].join("、")}\n`;
+  const entry = { kind: "prior-pm-pass", reportId, unaffected: "這輪只補 dev 測試資料，沒有合併任何程式改動", recheckCommentId: 450 };
+  const plan = {
+   ...base.plan, draft_sha256: acceptanceDigest(body),
+   dispositions: base.plan.dispositions.map((item: { requirementId: string }) => item.requirementId === carriedFr ? { requirementId: carriedFr, ...entry } : item),
+   testPoints: base.plan.testPoints.map((item: { testPointId: string; requirementIds: string[] }) => carriedTps.includes(item.testPointId) ? { testPointId: item.testPointId, requirementIds: item.requirementIds, ...entry } : item),
+  };
+  return { body, plan, evidence: { ...base.evidence, 450: recheckEvidence() } };
+ }
+ const context = (reports = [priorReport()]) => ({ reports, mergedPrs: [] });
+ const lint = (value = carryPlan(), reports = [priorReport()]) => lintAcceptanceCoverage(source, value.body, value.plan, value.evidence, context(reports));
+
+ it("covers the full contract when one PM requirement and its test points carry an earlier PASS", () => {
+  expect(carriedTps.length).toBeGreaterThan(0);
+  expect(lint()).toMatchObject({ findings: [], fullCoverage: true });
+ });
+ it("rejects a carry when the source attestation was posted after the PM report, so the PM may have tested another contract", () => {
+  // 來源確認留言是 300；報告 250 早於它。
+  const findings = lint(carryPlan(250), [priorReport(250)]).findings.join("\n");
+  expect(findings).toContain(`${carriedFr} prior PASS needs a source attestation of the current issue and FRD posted before that report`);
+ });
+ it("rejects a carry when the prior report has no PASS row for one of the carried test points", () => {
+  const report = priorReport(); report.body = report.body.replace(`| ${carriedTps[0]} | PASS |`, `| ${carriedTps[0]} | BLOCKED |`);
+  expect(lint(carryPlan(), [report]).findings).toEqual([`${carriedTps[0]} has no complete PASS rows in prior PM report 350`]);
+ });
+ it("closes when the latest PM report passes everything else and omits the carried rows, but not when it contradicts them", () => {
+  const value = carryPlan(), latest = pmReport();
+  const omitted = { ...latest, id: 500, created_at: "2026-12-03T10:00:00Z", body: latest.body.split("\n").filter((line: string) => ![carriedFr, ...carriedTps].some(id => line.startsWith(`| ${id} |`))).join("\n") };
+  expect(omitted.body).not.toBe(latest.body);
+  const close2 = (report: typeof omitted) => lintAcceptanceClosure(source, value.body, value.plan, report, { id: 100, body: value.body }, { reportId: report.id, specId: 100 }, value.evidence, context([priorReport(), report]));
+  expect(close2(omitted)).toEqual([]);
+  const contradicted = { ...omitted, body: `${omitted.body}\n\n| TP ID | 結果 |\n|---|---|\n| ${carriedTps[0]} | FAIL |` };
+  expect(close2(contradicted).join("\n")).toContain(`${carriedTps[0]} has contradictory PM report rows`);
+ });
+});
