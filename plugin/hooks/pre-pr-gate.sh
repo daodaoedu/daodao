@@ -181,10 +181,11 @@ EOF
     gate_fail "pr-body-evidence-missing" "$target" \
       "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…），也沒有「核心旅程不適用：<原因>」聲明。${hint:+
 $hint}"
-  elif [ "${is_ui_repo:-0}" = 1 ] && ! grep -E 'https?://' <<<"$evidence_section" | grep -q '報告'; then
+  elif [ "${is_ui_repo:-0}" = 1 ] && ! grep -E 'https?://' <<<"$evidence_section" | grep -q '報告' \
+    && ! grep -qE 'https://(github\.com/user-attachments/assets/|(private-)?user-images\.githubusercontent\.com/)' <<<"$evidence_section"; then
     # 「核心旅程不適用」只免旅程矩陣，UI repo 仍要畫面驗證報告（daodao-f2e #1307）
     gate_fail "pr-body-evidence-missing" "$target" \
-      "❌ ${label}「## 驗證證據」沒有驗證報告連結：UI repo 的「核心旅程不適用」只免旅程矩陣，不免 verify 第 7 步的 Google 文件驗證報告。${hint:+
+      "❌ ${label}「## 驗證證據」沒有驗證報告連結：UI repo 的「核心旅程不適用」只免旅程矩陣，不免畫面證據：附 verify 第 7 步的 Google 文件驗證報告，小改動可改把前後截圖拖進 PR 描述（github.com/user-attachments 網址）。${hint:+
 $hint}"
   fi
 
