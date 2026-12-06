@@ -30,11 +30,20 @@ test('normal feature cannot bypass dev and target production', () => {
     assert.notEqual(check('feat/change', base, 'dev').status, 0);
   }
 });
-test('release/hotfix can target production branch names', () => {
-  for (const base of ['main', 'production', 'prod']) {
+test('release/hotfix can target the default branch or main', () => {
+  for (const base of ['dev', 'main']) {
     for (const prefix of ['release', 'hotfix']) {
-      const result = check(`${prefix}/change`, base, 'dev');
+      const result = check(`${prefix}/2026-12-06`, base, 'dev');
       assert.equal(result.status, 0, result.stdout + result.stderr);
+    }
+  }
+});
+test('release/hotfix cannot target retired production branch names', () => {
+  for (const base of ['production', 'prod']) {
+    for (const prefix of ['release', 'hotfix']) {
+      const result = check(`${prefix}/2026-12-06`, base, 'dev');
+      assert.notEqual(result.status, 0, `${prefix} → ${base} should be rejected`);
+      assert.match(result.stdout + result.stderr, /只允許 base 為: dev main/);
     }
   }
 });
