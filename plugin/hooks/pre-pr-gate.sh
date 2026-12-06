@@ -181,6 +181,11 @@ EOF
     gate_fail "pr-body-evidence-missing" "$target" \
       "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…），也沒有「核心旅程不適用：<原因>」聲明。${hint:+
 $hint}"
+  elif [ "${is_ui_repo:-0}" = 1 ] && ! grep -E 'https?://' <<<"$evidence_section" | grep -q '報告'; then
+    # 「核心旅程不適用」只免旅程矩陣，UI repo 仍要畫面驗證報告（daodao-f2e #1307）
+    gate_fail "pr-body-evidence-missing" "$target" \
+      "❌ ${label}「## 驗證證據」沒有驗證報告連結：UI repo 的「核心旅程不適用」只免旅程矩陣，不免 verify 第 7 步的 Google 文件驗證報告。${hint:+
+$hint}"
   fi
 
   if read_access_problems=$(printf '%s\n' "$body_text" | python3 "$HOOKS_DIR/check-read-access-evidence.py" --scope pr 2>&1); then

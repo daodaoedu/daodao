@@ -240,6 +240,11 @@ t=$(make_task daodao-f2e "$(task_md verified '核心旅程不適用：' '- none'
 printf '%s\n' "$GOOD_BODY" > "$t/notes/body.md"
 code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
 expect_block "不適用聲明沒原因" "$code" "沒有具體原因"
+# 7b. UI repo：不適用只免矩陣，body 沒有驗證報告連結 → 擋（daodao-f2e #1307）
+t=$(make_task daodao-f2e "$(task_md verified '核心旅程不適用：純 CSS 對齊，diff 未碰任何 form／mutation／controller' '- none')")
+printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊/' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
+expect_block "UI repo 不適用但沒報告連結" "$code" "不免 verify 第 7 步"
 
 # 8. Deferred 項目沒開卡 → 擋
 t=$(make_task daodao-f2e "$(task_md verified "$GOOD_MATRIX" '- 驗證紅框取代 toast（之後再做）')")

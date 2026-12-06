@@ -91,10 +91,11 @@ def drive_request(token, url, body, content_type):
             raise SystemExit(f'Drive API {e.code}：{detail}')
 
 
+# supportsAllDrives：remote 設了 team_drive（團隊共用雲端硬碟）時 Drive API 才找得到父資料夾；個人雲端硬碟不受影響
 def make_public(token, file_id):
     drive_request(
         token,
-        f'https://www.googleapis.com/drive/v3/files/{file_id}/permissions?sendNotificationEmail=false',
+        f'https://www.googleapis.com/drive/v3/files/{file_id}/permissions?sendNotificationEmail=false&supportsAllDrives=true',
         json.dumps({'role': 'reader', 'type': 'anyone'}).encode(),
         'application/json',
     )
@@ -109,7 +110,7 @@ def upload_doc(token, title, folder_id, html):
     ).encode()
     return drive_request(
         token,
-        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',
+        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true',
         body,
         f'multipart/related; boundary={boundary}',
     )

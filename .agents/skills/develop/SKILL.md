@@ -28,6 +28,14 @@ daodao/
 
 以下流程在 Claude、Codex 共用；瀏覽器、檔案讀取與提問以當前可用工具執行。Claude hook 是否啟用須實查，Codex 不可假定自動執行：發 PR 前須主動完成同等檢查。Commit、push、Issue comment、文件發布等外部動作沿用既有授權；無授權時先完成本機成果，依專案規則在該動作前確認。
 
+## 執行環境
+
+在使用者自己的電腦上跑（終端機、Desktop 選 Local、Remote Control）。開工前在 monorepo 根目錄跑 `pnpm -s dev:doctor`，有 ❌ 先照提示補齊或告知使用者。
+
+`CLAUDE_CODE_REMOTE=true` 是雲端 session：先建議使用者改用 Local 或 Remote Control；使用者要繼續，照 [references/cloud-session.md](references/cloud-session.md) 用 doctor 確認雲端設定。雲端 VM 內 `board.ts`、`gh pr`、`gh issue` 會被擋（GraphQL 403），改用 REST、內建 GitHub 工具與 GitHub MCP connector；沒有的能力就交接。
+
+任何環境缺了某步需要的能力（沒有報告憑證、登不進 dev、連不到中央 repo、不能移卡），就停在那一步，交付已做項目與缺的能力；**不得**用「不適用」聲明代替做不到的驗證，也不寫 `Closes`。
+
 ## 判斷階段
 
 依使用者輸入判斷進入哪個階段。上面的共用交接規則每個階段都適用；階段步驟**只讀當前階段的檔案**。每個階段檔結尾寫著完成條件，條件達成才讀下一個階段檔，不要先讀後面的階段。
