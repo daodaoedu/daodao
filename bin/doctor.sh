@@ -91,7 +91,8 @@ echo "== dev 登入與 QA 信箱 =="
 secret="${DAODAO_DEV_LOGIN_SECRET:-}"
 if [ -z "$secret" ] && [ -f "$CFG/dev-login-secret" ]; then
   secret=$(tr -d '[:space:]' <"$CFG/dev-login-secret")
-  perm=$(stat -L -f '%Lp' "$CFG/dev-login-secret" 2>/dev/null || stat -L -c '%a' "$CFG/dev-login-secret" 2>/dev/null)
+  # GNU stat 先試：GNU 的 -f 是查檔案系統且會成功，BSD 版放前面會在 Linux 印出整段檔案系統資訊
+  perm=$(stat -L -c '%a' "$CFG/dev-login-secret" 2>/dev/null || stat -L -f '%Lp' "$CFG/dev-login-secret" 2>/dev/null)
   [ "$perm" = 600 ] || warn "$CFG/dev-login-secret 權限是 ${perm}" "chmod 600 $CFG/dev-login-secret"
 fi
 if [ -z "$secret" ] && [ "$cloud" = 0 ]; then
