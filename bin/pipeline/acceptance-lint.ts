@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { lintAcceptanceComment, lintQuotedCopy } from "./acceptance.js";
-import { acceptanceCoverageSchema, type EngineeringEvidence, type CoverageSource, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
+import { acceptanceCoverageSchema, type EngineeringEvidence, type CoverageSource, type PmReport, PM_LOGIN, lintAcceptanceCoverage, lintAcceptanceClosure } from "./acceptance-coverage.js";
 
 import { reviewedFrdSnapshotSchema } from "./acceptance-fr-contract.js";
 
@@ -65,7 +65,10 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
       const parsed = acceptanceCoverageSchema.safeParse(coverage);
       const commentIds = new Set<number>();
       if (parsed.success) {
-        for (const item of parsed.data.dispositions) if (item.kind === "engineering-only") commentIds.add(item.commentId);
+        for (const item of parsed.data.dispositions) {
+          if (item.kind === "engineering-only") commentIds.add(item.commentId);
+          if (item.kind === "prior-pm-pass") commentIds.add(item.recheckCommentId);
+        }
         if (parsed.data.schemaVersion === 2) {
           for (const tp of parsed.data.testPoints) if (tp.kind === "engineering-only") commentIds.add(tp.commentId);
           if (parsed.data.frd.attestationCommentId) commentIds.add(parsed.data.frd.attestationCommentId);
@@ -76,7 +79,13 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
         const permission = gh(["api", `repos/daodaoedu/daodao/collaborators/${evidence.user.login}/permission`]);
         engineeringEvidence[id] = { body: evidence.body, issue_url: evidence.issue_url, permission: permission.permission };
       }
-      const result = lintAcceptanceCoverage(source, body, coverage, engineeringEvidence);
+      // 只有逐條聲明沿用時才讀全部留言：舊 PASS 與之後的非 PASS 都要從 GitHub 讀回，不信任本機檔案。
+      let pmReports: PmReport[] = [];
+      if (parsed.success && parsed.data.dispositions.some(item => item.kind === "prior-pm-pass")) {
+        const pages = gh(["api", `repos/daodaoedu/daodao/issues/${issue}/comments?per_page=100`, "--paginate", "--slurp"]);
+        pmReports = pages.flat().filter((c: PmReport) => c.user?.login === PM_LOGIN && /<!--\s*daodao:acceptance-report\b/.test(c.body));
+      }
+      const result = lintAcceptanceCoverage(source, body, coverage, engineeringEvidence, pmReports);
       coverageFindings.push(...result.findings);
       coverageStatus = parsed.success && parsed.data.schemaVersion === 2
         ? (result.fullCoverage ? "full original FR/TP plan covered; PM execution pending; not closure-ready" : "partial FR/TP plan; PM execution/pending conditions remain; not closure-ready")
@@ -90,10 +99,10 @@ if (!textOnly && (marked || issue || coverageFile || reportComment)) {
           const pages = gh(["api", `repos/daodaoedu/daodao/issues/${issue}/comments?per_page=100`, "--paginate", "--slurp"]);
           const comments = pages.flat().sort((a: { created_at: string; id: number }, b: { created_at: string; id: number }) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id);
           const latest = {
-            reportId: comments.find((c: { body: string; user?: { login?: string } }) => c.user?.login === "peggy1213-create" && /<!--\s*daodao:acceptance-report\b/.test(c.body))?.id,
+            reportId: comments.find((c: { body: string; user?: { login?: string } }) => c.user?.login === PM_LOGIN && /<!--\s*daodao:acceptance-report\b/.test(c.body))?.id,
             specId: comments.find((c: { body: string }) => /<!--\s*daodao:acceptance-request\s*-->/.test(c.body))?.id,
           };
-          coverageFindings.push(...lintAcceptanceClosure(source, body, coverage, report, spec, latest, engineeringEvidence));
+          coverageFindings.push(...lintAcceptanceClosure(source, body, coverage, report, spec, latest, engineeringEvidence, pmReports));
           if (coverageFindings.length === 0) coverageStatus = parsed.success && parsed.data.schemaVersion === 2 ? "full original FR/TP PM PASS covered with authorized source attestation; closure-ready (manual GitHub bypass remains possible)" : "full Required AC PM PASS covered; closure-ready (manual GitHub bypass remains possible)";
         }
       }
