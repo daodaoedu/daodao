@@ -57,20 +57,23 @@ pnpm -s tsx bin/pipeline/acceptance-lint.ts "$HANDOFF_DRAFT" --issue "$ISSUE_NUM
 - `pending` 必須寫原因。`scope: partial` 可完成局部修復的交接格式檢查，但輸出明示 `not closure-ready`；PM 報告要列出原始未完成 AC，不能關 issue。
 - `scope: full` 每個 Required AC 都要有有效對應。來源／步驟變動後，先重新審查，再重建 coverage；不可只改 hash 掩蓋範圍漂移。
 - schema v1 不自動沿用先前 PM PASS，也不把工程區「已驗」當作 PM PASS。沒有逐條聲明的 AC 仍是 pending。
-- 局部重驗時，PM 已驗過的 AC 可以逐條聲明沿用（AC 表格來源才支援；FR／TP 來源本版不支援）：
+- 局部重驗時，PM 已驗過的項目可以逐條聲明沿用。AC 表格來源寫在 `dispositions`；FR／TP 來源的 FR 寫在 `dispositions`、TP 寫在 `testPoints`（把 `ac` 換成 `requirementId`，或 `testPointId` 加 `requirementIds`）：
 
   ```json
   { "ac": "AC-01", "kind": "prior-pm-pass", "reportId": <PM 報告留言 ID>, "unaffected": "<那份報告之後的改動為什麼沒影響這條>", "recheckCommentId": <工程重跑留言 ID> }
   ```
 
-  CLI 從 GitHub 讀回後全部成立才接受，任一項不成立該條就不算覆蓋：
-  - `reportId` 是同一張 issue 上 PM 本人的正式報告，該 AC 的結果列全部是 PASS（報告整體可以是 BLOCKED 或 FAIL）。
-  - 那份報告之後，PM 沒有任何一份報告把這條 AC 寫成非 PASS；之後的報告若沒有逐 AC 結果表（只用文字描述），看不出推翻了哪幾條，一律視為推翻。
-  - `recheckCommentId` 是那份報告之後、由有寫入權限的人發在同一張 issue 的工程證據留言，第一行是 `<!-- daodao:engineering-evidence source_sha256=<原始契約雜湊> -->`，且該 AC 有 PASS 列。重跑要在最後一次相關改動部署後做。
-  - 交接稿有一行同時寫「沿用先前 PM 驗收」與該 AC 編號，PM 看得到才能反對。
-  - `unaffected` 要寫具體原因（例如「這輪只補 dev 資料，沒有合併程式改動」）。CLI 只檢查有寫，無法判斷理由是否成立：改動碰到該 AC 涉及的頁面、資料或共用元件時不要聲明沿用，直接排進 PM 步驟。
-  
-  結案時，沿用的 AC 不需要出現在最新 PM 報告；但 PM 這輪若對它寫了非 PASS，沿用失效。CLI 沒有比對那份舊報告當時的契約版本：原始 AC 文字在 PM 驗過後改過，就不要沿用。
+  CLI 從 GitHub 讀回後全部成立才接受；任一項不成立或讀不到，該項就不算覆蓋：
+  - **舊報告**：`reportId` 是同一張 issue 上 PM 本人的正式報告，該項的結果列全部是 PASS（報告整體可以是 BLOCKED 或 FAIL）。
+  - **之後沒被推翻**：那份報告之後，PM 沒有任何一份報告把這項寫成非 PASS；之後的報告若沒有逐項結果表（只用文字描述），看不出推翻了哪幾項，一律視為推翻。
+  - **契約沒變**：AC 表格來源比對 issue 內文的最後編輯時間，晚於舊報告就不接受。FR／TP 來源要求來源確認留言（`daodao:frd-source`，綁定目前的 issue 與 FRD）早於舊報告。
+  - **之後的改動**：提到這張 issue、且在舊報告之後合併的 PR，`unaffected` 必須逐一寫出 `<repo>#<編號>` 並說明為什麼沒影響這一項。CLI 只檢查有點名，理由成不成立由 reviewer 與 PM 判斷；改動碰到該項涉及的頁面、資料或共用元件時不要聲明沿用，直接排進 PM 步驟。沒有提到這張 issue 的 PR，CLI 看不到。
+  - **工程重跑**：`recheckCommentId` 是有寫入權限的人發在同一張 issue 的工程證據留言（第一行是綁定目前契約的 `daodao:engineering-evidence` 標記，該項有 PASS 列），時間晚於舊報告，也晚於上述最後一個合併的 PR。合併不等於已部署，重跑前自行確認 dev 已是合併後的版本。
+  - **PM 看得到**：交接稿有一行同時寫「沿用先前 PM 驗收」與該項編號，PM 才能反對。
+
+  FR／TP 來源另有兩條：工程驗收項不能用沿用取代工程證據；某條 FR 底下只要有一個 TP 這輪要 PM 重驗，那條 FR 就要列 PM 步驟，不能沿用。
+
+  結案時，沿用的項目不需要出現在最新 PM 報告；但 PM 這輪若對它寫了非 PASS，沿用失效。
 - 僅工程驗收的 AC 必須由**原始契約表**明列：`驗收方式` 欄恰為 `僅工程驗收`，或依 canonical issue 模板在完整 `Given／When／Then` 欄末尾標 `（工程驗收項）`。有明列 `驗收方式` 時以該欄為準；`（工程驗收項：另以 API…）` 這類子分支或 prose 提到 API 不會把混合 AC 整條排除。不可為通過 checker 擅改需求分類。
 - 真正僅工程項可用 `{ "ac": "AC-01", "kind": "engineering-only", "commentId": 123 }`；CLI 會讀取同 issue 的實際 GitHub 留言與作者權限，必須是 write/maintain/admin，含 `<!-- daodao:engineering-evidence source_sha256=<原始契約hash> -->` 與該 AC 的 PASS 表格列。沒有既有合法證據就 pending；網址或自填成功不能直接通過。
 - 純檢查文案可明確加 `--text-only`；輸出一律為 wording-only／AC coverage unchecked／not closure-ready。不可拿 text-only exit0 當完整交驗或關卡許可。
