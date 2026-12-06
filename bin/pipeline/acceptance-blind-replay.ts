@@ -9,7 +9,8 @@
  * 這支只檢查結果的結構、與草稿的綁定，以及每一步是否照寫的做完。
  * 它無法證明執行者真的沒看過其他資料，也不代表 PM 已驗收。
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { pathToFileURL } from "node:url";
 import { z } from "zod";
 import { acceptanceDigest, acceptanceStepLines } from "./acceptance-coverage.js";
@@ -153,7 +154,10 @@ function main(argv: string[]): number {
     if (command === "brief" && file) {
       const brief = blindReplayBrief(readFileSync(file, "utf8"));
       const out = option("--out");
-      if (out) writeFileSync(out, brief); else process.stdout.write(brief);
+      if (out) {
+        mkdirSync(dirname(out), { recursive: true });
+        writeFileSync(out, brief);
+      } else process.stdout.write(brief);
       return 0;
     }
     if (command === "check" && file && option("--draft")) {

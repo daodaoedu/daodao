@@ -118,6 +118,11 @@ describe("acceptance-blind-replay CLI", () => {
       const brief = join(dir, "brief.md");
       expect(run(["brief", draft, "--out", brief]).status).toBe(0);
       expect(readFileSync(brief, "utf8")).toContain(handoff575);
+
+      // 文件寫的輸出位置是 $TASK/blind-replay/brief.md，新任務還沒有這個資料夾。
+      const nested = join(dir, "blind-replay", "brief.md");
+      expect(run(["brief", draft, "--out", nested]).status).toBe(0);
+      expect(readFileSync(nested, "utf8")).toContain(handoff575);
     } finally { rmSync(dir, { recursive: true }); }
   });
 });
