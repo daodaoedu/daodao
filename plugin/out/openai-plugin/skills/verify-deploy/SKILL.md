@@ -82,6 +82,7 @@ python3 plugin/hooks/check-post-merge-closeout.py begin \
 4a. **交接可執行性檢查（移 Acceptance 前必做）**：依[共用驗證配方](../../docs/verification-recipe.md)固定每條原步驟／AC的環境、帳號、資料、觀察、證據與收尾。先把最終交接草稿另存並跑最新 `acceptance-lint` 至exit0，固定digest後，以**指定PM測試帳號、相同角色、相同資料**逐步實跑全部網頁步驟；工程可用dev-login mode=user，但不碰Google憑證、不代表正式PM驗收。
    - 依[可重複驗收](../../docs/repeatable-acceptance.md)安排分支、消耗順序、手機尺寸與實跑過的重建方法；純唯讀不要求重設腳本。不能只看名稱當資料前提成立。
    - 執行[帳號與情境前置檢查](references/acceptance-actor-preflight.md)，核對指定external ID、email、完整角色集合與適用組織／場次；owner／coach需另附權限實跑。實踐資源沿用[acceptance-preflight](references/acceptance-preflight.md)；其餘保存真實唯讀報告，沒有adapter不填假的PASS。
+   - 同帳號重播通過後跑[盲測重播](references/blind-replay.md)：另開一個只拿到交接稿的獨立 session 照字面操作，`acceptance-blind-replay.ts check` exit 0 才往下。任一步缺資料、帳號不符、PM 工具做不到或看不懂，就先修交接稿或資料並重跑，不發交接留言。無法開獨立 session 時記「盲測未執行」，不由寫稿的 session 代填通過。
    - 重播後還原並回讀PM起點，**保留至PM驗完**，附期限及已驗證重建方式。還原回讀後重新審查必要值與基準，保存綁定同版草稿／baseline 的 lifecycle 證據，確認已知時間轉移不會在 [handoff, expires_at) 內破壞起點；發布前必跑最新 checker preflight。工程證據需含凍結契約、同帳號逐步UI、還原後前提與保留證據；既有closeout驗綁定，不能替代操作。前提不足就記受影響項；初次交驗留Review，不把待準備資料當PM待辦。
 
 5. **回寫 Planning board 並交給 PM**（中央卡在 board 上時必做，這是卡片離開 `Review` 的唯一路徑）：
