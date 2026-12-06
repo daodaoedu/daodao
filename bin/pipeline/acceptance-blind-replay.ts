@@ -17,7 +17,13 @@ import { acceptanceDigest, acceptanceStepLines } from "./acceptance-coverage.js"
 
 export const BLOCKER_KINDS = ["data", "account", "tool", "unclear"] as const;
 
-const stateSchema = z.object({ name: z.string().trim().min(1), count: z.number().int().min(0) }).strict();
+// expected 分開記「應該看到」與「應該沒有」：2026-12-06 第一次實跑時，執行者把「沒有返回鈕」如實記成 0 筆，
+// 舊版一律當成缺資料，九步全做完仍報九筆 state-missing。
+const stateSchema = z.object({
+  name: z.string().trim().min(1),
+  expected: z.enum(["present", "absent"]),
+  count: z.number().int().min(0),
+}).strict();
 const stepSchema = z.object({
   number: z.number().int().positive(),
   outcome: z.enum(["done", "blocked", "mismatch"]),
@@ -82,8 +88,11 @@ export function lintBlindReplay(draft: string, value: unknown): string[] {
       continue;
     }
     for (const state of step.expected_states) {
-      if (state.count === 0) {
+      if (state.expected === "present" && state.count === 0) {
         findings.push(`state-missing: 步驟 ${step.number} 預期會看到「${state.name}」，現場是 0 筆；補資料或把該條 AC 列為待補`);
+      }
+      if (state.expected === "absent" && state.count > 0) {
+        findings.push(`state-unexpected: 步驟 ${step.number} 預期不該出現「${state.name}」，現場有 ${state.count} 筆；這一步應記為 mismatch`);
       }
     }
   }
@@ -112,7 +121,7 @@ export function blindReplayBrief(draft: string): string {
 - \`mismatch\`：做得到，但看到的結果和留言寫的預期不同。
 - \`blocked\`：做不到。\`blocker.kind\` 擇一：\`data\`（缺需要的資料或狀態）、\`account\`（帳號或角色不符）、\`tool\`（需要上面禁止或你做不到的操作）、\`unclear\`（步驟寫得不夠清楚，無法照做）。\`blocker.needed\` 寫清楚還缺什麼。
 
-留言的預期裡每提到一種狀態、分區、標籤或選項（例如「即將開始／進行中／已結束」），都在 \`expected_states\` 記一筆名稱與現場實際看到的筆數；沒看到就記 0，不要省略。
+留言的預期裡每提到一種狀態、分區、標籤或選項（例如「即將開始／進行中／已結束」），都在 \`expected_states\` 記一筆：名稱、留言的預期（\`expected\`）與現場實際看到的筆數（\`count\`）。留言說應該看到的記 \`"present"\`，留言說不該出現的（例如「沒有返回」「不能左右滑動」）記 \`"absent"\`。應該看到卻沒看到就記 0，不要省略。
 
 ## 回報格式
 
@@ -131,7 +140,7 @@ export function blindReplayBrief(draft: string): string {
       "number": ${steps[0]},
       "outcome": "done",
       "observed": "<實際看到什麼>",
-      "expected_states": [{ "name": "<狀態名稱>", "count": 0 }]
+      "expected_states": [{ "name": "<狀態名稱>", "expected": "present", "count": 0 }]
     }
   ]
 }

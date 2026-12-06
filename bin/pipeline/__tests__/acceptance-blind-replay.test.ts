@@ -11,7 +11,7 @@ const fixture = (name: string) => readFileSync(resolve("bin/pipeline/__tests__/f
 const handoff567 = fixture("567-handoff.md");
 const handoff575 = fixture("575-handoff.md");
 
-type Step = { number: number; outcome: string; observed: string; expected_states?: { name: string; count: number }[]; blocker?: { kind: string; needed: string } };
+type Step = { number: number; outcome: string; observed: string; expected_states?: { name: string; expected: string; count: number }[]; blocker?: { kind: string; needed: string } };
 const result = (draft: string, numbers: number[], overrides: Record<number, Partial<Step>> = {}) => ({
   schemaVersion: 1,
   kind: "blind-replay",
@@ -27,7 +27,7 @@ const seven = [1, 2, 3, 4, 5, 6, 7];
 describe("blind replay of a handoff draft", () => {
   it("passes when every step was done as written and every expected state was seen", () => {
     const value = result(handoff567, nine, {
-      4: { expected_states: [{ name: "即將開始", count: 1 }, { name: "進行中", count: 3 }, { name: "已結束", count: 5 }] },
+      4: { expected_states: [{ name: "即將開始", expected: "present", count: 1 }, { name: "進行中", expected: "present", count: 3 }, { name: "已結束", expected: "present", count: 5 }] },
     });
     expect(lintBlindReplay(handoff567, value)).toEqual([]);
   });
@@ -35,13 +35,29 @@ describe("blind replay of a handoff draft", () => {
   it("rejects #567 step 4: the handoff promises three sections but dev had no upcoming activity", () => {
     // PM 報告 7346416927：清除篩選後只有「進行中 · 3」與「已結束 · 5」。
     const value = result(handoff567, nine, {
-      4: { expected_states: [{ name: "即將開始", count: 0 }, { name: "進行中", count: 3 }, { name: "已結束", count: 5 }] },
+      4: { expected_states: [{ name: "即將開始", expected: "present", count: 0 }, { name: "進行中", expected: "present", count: 3 }, { name: "已結束", expected: "present", count: 5 }] },
     });
     const findings = lintBlindReplay(handoff567, value);
     expect(findings).toHaveLength(1);
     expect(findings[0]).toContain("state-missing");
     expect(findings[0]).toContain("步驟 4");
     expect(findings[0]).toContain("即將開始");
+  });
+
+  it("accepts things the handoff says must not appear when the runner saw none of them", () => {
+    // 2026-12-06 實跑 #567：步驟 1 寫「沒有返回和右上角 X」，執行者如實記 0 筆，不該被當成缺資料。
+    const value = result(handoff567, nine, {
+      1: { expected_states: [{ name: "副標", expected: "present", count: 1 }, { name: "返回", expected: "absent", count: 0 }, { name: "右上角 X", expected: "absent", count: 0 }] },
+    });
+    expect(lintBlindReplay(handoff567, value)).toEqual([]);
+  });
+
+  it("rejects a step marked done when something the handoff says must not appear was seen", () => {
+    const value = result(handoff567, nine, { 1: { expected_states: [{ name: "返回", expected: "absent", count: 1 }] } });
+    const findings = lintBlindReplay(handoff567, value);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain("state-unexpected: 步驟 1");
+    expect(findings[0]).toContain("返回");
   });
 
   it("rejects #575 step 4: the PM browser cannot cut the network", () => {
@@ -88,6 +104,7 @@ describe("blind replay of a handoff draft", () => {
     expect(brief).toContain(handoff575);
     expect(brief).toContain(acceptanceDigest(handoff575));
     expect(brief).toContain("不可切斷網路");
+    expect(brief).toContain('"absent"');
     expect(brief).toContain("1、2、3、4、5、6、7");
     expect(brief).not.toMatch(/BLOCKED|7363837681/);
   });
