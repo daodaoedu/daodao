@@ -213,6 +213,8 @@ if [ "$gate_mode" != create ]; then
   origin_url=$(git -C "$repo_path" remote get-url origin 2>/dev/null || true)
   grep -qiE 'github\.com[:/]daodaoedu/' <<<"$origin_url" || exit 0
   origin_repo=$(printf '%s' "$origin_url" | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  # 重檢路徑沒有任務資料夾可判斷 repo：從 origin 推 UI repo，閘門 5 的「不適用仍要報告」才會生效
+  case "${origin_repo##*/}" in daodao-f2e|daodao-admin-ui) is_ui_repo=1 ;; *) is_ui_repo=0 ;; esac
   recheck_hint="   這個檢查和 CI pr-evidence-gate 同一套規則；真的不適用時：DEV_TASK_SKIP_GATE=\"<原因>\" 再跑一次（會留痕）"
 
   if [ "$gate_mode" = edit ]; then

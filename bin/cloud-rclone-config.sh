@@ -17,9 +17,18 @@ if rclone listremotes 2>/dev/null | grep -qx 'gdrive:' && rclone config dump 2>/
 fi
 [ -n "${DAODAO_GDRIVE_TOKEN:-}" ] || { echo "缺 DAODAO_GDRIVE_TOKEN，無法建立 gdrive remote" >&2; exit 1; }
 
-args=(gdrive drive scope=drive.file "token=${DAODAO_GDRIVE_TOKEN}" --non-interactive)
-[ -n "${DAODAO_GDRIVE_CLIENT_ID:-}" ] && args+=("client_id=${DAODAO_GDRIVE_CLIENT_ID}" "client_secret=${DAODAO_GDRIVE_CLIENT_SECRET:-}")
-[ -n "${DAODAO_REPORT_TEAM_DRIVE:-}" ] && args+=("team_drive=${DAODAO_REPORT_TEAM_DRIVE}")
-rclone config create "${args[@]}" >/dev/null
-chmod 600 "$(rclone config file | tail -1)"
+# 直接寫設定檔，不把 token 放進 rclone 命令列參數（ps 看得到）
+conf=$(rclone config file 2>/dev/null | tail -1)
+conf=${conf:-$HOME/.config/rclone/rclone.conf}
+mkdir -p "$(dirname "$conf")"
+umask 077
+{
+  echo; echo '[gdrive]'
+  echo 'type = drive'
+  echo 'scope = drive.file'
+  [ -n "${DAODAO_GDRIVE_CLIENT_ID:-}" ] && echo "client_id = ${DAODAO_GDRIVE_CLIENT_ID}" && echo "client_secret = ${DAODAO_GDRIVE_CLIENT_SECRET:-}"
+  [ -n "${DAODAO_REPORT_TEAM_DRIVE:-}" ] && echo "team_drive = ${DAODAO_REPORT_TEAM_DRIVE}"
+  echo "token = ${DAODAO_GDRIVE_TOKEN}"
+} >>"$conf"
+chmod 600 "$conf"
 echo "已建立 rclone gdrive remote"

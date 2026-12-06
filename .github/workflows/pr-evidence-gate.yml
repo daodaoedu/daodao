@@ -60,8 +60,12 @@ jobs:
           MODE: ${{ vars.PR_EVIDENCE_GATE_MODE || 'warn' }}
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
-        # 變更檔名只當資料讀（介面檔是否需要驗證報告），不 checkout PR head；讀不到就留空、該規則跳過
+        # 變更檔名只當資料讀（介面檔是否需要驗證報告），不 checkout PR head；讀不到時腳本把「不適用卻沒報告」當問題，不靜默放行
         run: |
-          CHANGED_FILES=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename' || true)
-          export CHANGED_FILES
+          if CHANGED_FILES=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" --paginate --jq '.[].filename'); then
+            CHANGED_FILES_ERROR=0
+          else
+            CHANGED_FILES=""; CHANGED_FILES_ERROR=1
+          fi
+          export CHANGED_FILES CHANGED_FILES_ERROR
           bash .github/scripts/check-pr-evidence.sh

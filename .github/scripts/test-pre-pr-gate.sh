@@ -690,6 +690,16 @@ expect_pass "gh pr edit：用齊備的新 body 補救舊 body 要放行" "$code"
 code=$(run_hook "$repo" "gh pr edit 7 --add-label bug")
 expect_pass "gh pr edit 沒改 body 不檢查" "$code"
 
+# UI repo 重檢：既有 PR 把報告換成「不適用」也要擋（review 發現重檢路徑沒判 UI repo）
+NA_NO_REPORT=$(printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊/')
+printf '%s\n' "$NA_NO_REPORT" > "$SANDBOX/new-body.md"
+code=$(run_hook "$repo" "gh pr edit 7 --body-file $SANDBOX/new-body.md")
+expect_block "gh pr edit：UI repo 新 body 只寫不適用、沒報告要擋" "$code" "不免 verify 第 7 步"
+stub_pr OPEN "$NA_NO_REPORT"
+code=$(run_hook "$repo" "git push")
+expect_block "push：UI repo 既有 PR 只寫不適用、沒報告要擋" "$code" "不免 verify 第 7 步"
+stub_pr OPEN "$GOOD_BODY"
+
 # 不是 daodaoedu 的 repo：完全不打 gh
 other="$SANDBOX/plain/other"
 mkdir -p "$other"
