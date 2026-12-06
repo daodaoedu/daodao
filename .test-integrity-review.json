@@ -1,7 +1,0 @@
-{
-  "base": "32e612f43cdeea7ca3902127c9736c5011f6e334",
-  "test_diff_sha256": "151bebabee2d1b5803f6b7c4814b95b05f42d8482c4a4248e0a3c67ed0ccac6f",
-  "reviewer": "vincentxuu",
-  "reason": "正式分支統一為 main（server #763、f2e #1316 已完成切換）：release/hotfix 不再允許以 production、prod 為 base，刻意移除「release/hotfix can target production branch names」並改為反向斷言（只允許 main）。",
-  "evidence": "node --test .github/scripts/__tests__/branch-base-check.test.cjs：15 pass、0 fail；改規則前新斷言先失敗 1 個（重現舊規則），改後全過。2026-12-06 使用者於對話中核准簽核。"
-}
