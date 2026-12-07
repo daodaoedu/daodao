@@ -389,3 +389,36 @@ describe("carrying an earlier PM PASS for FR/TP sources", () => {
   expect(close2(contradicted).join("\n")).toContain(`${carriedTps[0]} has contradictory PM report rows`);
  });
 });
+
+
+describe("repair handoff atomic-result counterexamples", () => {
+ it("does not let 14a login-return PASS clear 14b reflection-prompt FAIL under the same FR and TP", () => {
+  const report = pmReport();
+  report.body += "\n## Re-test details\n| FR ID | TP ID note | branch | 結果 |\n|---|---|---|---|\n| FR-002 | TP-002 | 14a Google login returns to reflection | PASS |\n| FR-002 | TP-002 | 14b show the required reflection-specific login prompt | FAIL |\n\n| TP ID | branch | 結果 |\n|---|---|---|\n| TP-002 | 14a Google login returns to reflection | PASS |\n| TP-002 | 14b show the required reflection-specific login prompt | FAIL |\n";
+  const allPass = report.body.replaceAll("| FAIL |", "| PASS |");
+  expect(passedOriginalRows(allPass, "FR-002", "FR")).toBe(true);
+  expect(passedOriginalRows(allPass, "TP-002", "TP")).toBe(true);
+  const findings = close(completePlan(), report).join("\n");
+  expect(findings).toContain("FR-002");
+  expect(findings).toContain("TP-002");
+  expect(passedOriginalRows(report.body, "FR-002", "FR")).toBe(false);
+  expect(passedOriginalRows(report.body, "TP-002", "TP")).toBe(false);
+ });
+ it("rejects replacing an unchanged seventeen-step coverage mapping with a six-step summary", () => {
+  const value = completePlan();
+  const pmTps = tps.filter(tp => !["TP-028", "TP-029"].includes(tp.testPointId));
+  const groups = Array.from({ length: 17 }, () => [] as typeof pmTps);
+  pmTps.forEach((tp, index) => groups[index % groups.length].push(tp));
+  const lines = groups.map((group, index) => `${index + 1}. 原步驟條件與預期（${[...new Set(group.flatMap(tp => tp.requirementIds))].join("、")}；${group.map(tp => tp.testPointId).join("、")}）。`);
+  value.body = `<!-- daodao:acceptance-request -->\n## 驗收步驟\n${lines.join("\n")}\n`;
+  value.plan.draft_sha256 = acceptanceDigest(value.body);
+  for (const row of value.plan.dispositions) if ("steps" in row) row.steps = lines.flatMap((line, index) => line.includes(row.requirementId) ? [{ number: index + 1, sha256: acceptanceDigest(line) }] : []);
+  for (const row of value.plan.testPoints) if ("steps" in row) row.steps = lines.flatMap((line, index) => line.includes(row.testPointId) ? [{ number: index + 1, sha256: acceptanceDigest(line) }] : []);
+  expect(lintAcceptanceCoverage(source, value.body, value.plan, value.evidence).fullCoverage).toBe(true);
+  const shortened = `<!-- daodao:acceptance-request -->\n## 驗收步驟\n${lines.slice(0, 6).join("\n")}\n`;
+  value.plan.draft_sha256 = acceptanceDigest(shortened);
+  const result = lintAcceptanceCoverage(source, shortened, value.plan, value.evidence);
+  expect(result.fullCoverage).toBe(false);
+  expect(result.findings.length).toBeGreaterThan(0);
+ });
+});

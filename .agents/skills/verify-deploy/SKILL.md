@@ -147,7 +147,7 @@ python3 plugin/hooks/check-post-merge-closeout.py begin \
 - **通過**：PM 關 issue → 內建 `Item closed → Done` 自動移卡。之後收尾：拔 `human-driving`（`board.ts audit` 會列「Done 仍掛 human-driving」提醒）、docs/product 狀態改「已驗收」並附 PM 關 issue 的記錄。
 - **退回**：PM 留言哪條 AC 沒過並移 `Need Fix`（或請工程師代移 `set <n> needfix`）。退回理由對應不到任何 AC 時，代表 AC 寫得不清楚：先跟 PM 補齊 AC，再修。
 - **受阻／新增要求不是退回**：PM 測不了 → 卡留 Acceptance、掛 `acceptance:blocked`，工程排除後拔 label 並 @PM 重驗；驗收當下的新要求或通過後改文案 → 另開卡（相關：#n），原卡依原 AC 判定。分流表見 [move-board-card「Need Fix 只收 AC 失敗」](../move-board-card/SKILL.md)。
-- **處理 BLOCKED 先查證，再重跑**：逐項記錄 PM 所述前提、目前資料／權限／網頁的實際觀察與時間。任一必要前提不滿足就足以受阻，不因其他描述不準確而否定 BLOCKED；目前狀態不能證明歷史狀態。先分出資料不足、角色／權限不足、環境問題與已觀察到的 AC 失敗，再修正對應原因。補好資料或 API PASS 只能寫「前置資料已補齊」；必須用同一 PM 帳號、指定資料重跑原受阻步驟及依賴步驟，還原後再次驗前置條件，才能寫「阻擋已排除」、依既有授權移除 blocked 標籤並重新請驗收。不能重跑時保留受阻，不要求 PM 反覆代查。
+- **處理 BLOCKED 先查證，再重跑**：先依[退回接手與收尾核對](../../../plugin/docs/verification-recipe.md#退回接手與收尾核對)核完全部原步驟、最新 PM 補記與未完成分支；後續只修其中一項不能回報整卡已排除。逐項記錄 PM 所述前提、目前資料／權限／網頁的實際觀察與時間。任一必要前提不滿足就足以受阻，不因其他描述不準確而否定 BLOCKED；目前狀態不能證明歷史狀態。先分出資料不足、角色／權限不足、環境問題與已觀察到的 AC 失敗，再修正對應原因。補好資料或 API PASS 只能寫「前置資料已補齊」；必須用同一 PM 帳號、指定資料重跑原受阻步驟及依賴步驟，還原後再次驗前置條件，才能寫「阻擋已排除」、依既有授權移除 blocked 標籤並重新請驗收。不能重跑時保留受阻，不要求 PM 反覆代查。
 
 ## 3. 更新適用文件與歸檔
 
