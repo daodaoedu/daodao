@@ -19,6 +19,7 @@ canonical 在 `plugin/skills/`。這裡是完整複本，不是薄入口——`.
 | move-board-card | ✅ | 完整 |
 | notify-related-issue | ✅ | 完整 |
 | prevent-repeat-failures | ✅ | 完整 |
+| release-prod | ✅ | 完整 |
 | report-bug | ✅ | 完整 |
 | request-feature | ✅ | 完整 |
 | review-change | ✅ | 完整 |
