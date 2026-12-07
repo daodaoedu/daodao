@@ -15,10 +15,14 @@
  * (功能/feature, bug, 工程/eng, 技術債/維運/debt, 清單/報告/list); see CATEGORY_ALIASES.
  * `set` adds the issue to the board first if it is not there yet; `set <n> accept` also
  * assigns the PM (PM_LOGIN) so the card shows up in their queue.
+ * `set <n> accept` refuses unless the newest hand-off comment carries the acceptance-request marker
+ * and @PM (checkAcceptanceHandoff, #614／#615); other acceptance-lint wording rules only warn. Override only with
+ * `--skip-handoff-check "<原因>"`; the reason is printed so it shows in the session log.
  * Called by develop (start → In Progress, finish → Review), verify-deploy
  * (dev smoke passed → Acceptance, failed → Need Fix), collect-pr-feedback (→ Need Fix)
  * and request-feature (→ Todo). Done comes from the PM closing the issue (built-in workflow).
  */
+import { checkAcceptanceHandoff, labelsAfterChange, skipReasonError } from "./acceptance.js";
 import { auditCards, pendingDecisions, resolveCategory, resolveStatus, type AuditCard, type PendingCard } from "./lib.js";
 import {
   addBoardItem,
@@ -38,6 +42,7 @@ import {
   CATEGORY_ALIASES,
   CENTRAL_REPO,
   DEAD_LABELS,
+  ENGINEERING_ACCEPTANCE_LABEL,
   OWNER,
   PM_LOGIN,
   STATUS_ALIASES,
@@ -71,6 +76,24 @@ function categoryArg(input: string): BoardCategory {
   return category;
 }
 
+/** 移 Acceptance 前確認 PM 驗收工具讀得到合格的請驗收留言；不合格就整個不動（不指派、不移卡）。 */
+function guardAcceptanceHandoff(num: number, add: string[], remove: string[]): void {
+  const skipError = skipReasonError(argv);
+  if (skipError) die(skipError);
+  const skipReason = optValues("--skip-handoff-check")[0];
+  if (skipReason !== undefined) {
+    console.log(`⚠️ #${num} 跳過請驗收留言檢查，原因：${skipReason}`);
+    return;
+  }
+  const comments = getIssueComments([num], 100, true).get(num) ?? [];
+  const current = getCentralIssueLinks([num]).get(num)?.labels ?? [];
+  const labels = labelsAfterChange(current, add, remove);
+  const { problems, warnings } = checkAcceptanceHandoff(comments, labels, ENGINEERING_ACCEPTANCE_LABEL, PM_LOGIN);
+  if (problems.length) die([`❌ #${num} 不能移 Acceptance：`, ...problems].join("\n"));
+  for (const w of warnings) console.log(`⚠️ ${w}`);
+  console.log(`#${num} 請驗收留言檢查 OK`);
+}
+
 function cmdSet(): void {
   const num = parseInt(argv[1] ?? "", 10);
   const statusName = resolveStatus(argv[2] ?? "", STATUS_ALIASES) as BoardStatus | null;
@@ -85,6 +108,7 @@ function cmdSet(): void {
   const add = optValues("--add-label");
   const remove = optValues("--remove-label");
   const assign = statusName === "Acceptance" ? [PM_LOGIN] : [];
+  if (statusName === "Acceptance") guardAcceptanceHandoff(num, add, remove);
 
   let item = findItem(num);
   const tag = DRY_RUN ? "[dry-run] " : "";

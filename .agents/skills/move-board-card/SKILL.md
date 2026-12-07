@@ -34,13 +34,15 @@ Todo → Ready for Dev → In Progress → Review → Acceptance → Done
 | `Ready for Dev` | PRD／AC 定稿可開工；選用，允許空 | 人工，需使用者要求 | 工程師 |
 | `In Progress` | 有 worktree／branch 在跑 | develop start（`set <n> wip --add-label human-driving`） | 工程師 |
 | `Review` | PR 已開，等 code review／merge；merged 後留在這裡直到 dev 冒煙 | develop finish（`set <n> review`） | 工程師（AI review 引擎＋人類 reviewer 核准） |
-| `Acceptance` | 已 merge、部署 dev、AI 冒煙通過，**等 PM 對照 AC 驗收** | verify-deploy 冒煙通過（`set <n> accept`，自動 assign PM）＋交接留言 @PM | PM（`peggy1213-create`） |
+| `Acceptance` | 已 merge、部署 dev、AI 冒煙通過，**等 PM 對照 AC 驗收** | verify-deploy 冒煙通過：先發交接留言，再 `set <n> accept`（自動 assign PM；最新交接留言缺標記或 @PM 就拒絕移卡） | PM（`peggy1213-create`） |
 | `Need Fix` | dev 冒煙失敗，或 PM 驗收退回且寫出**哪條 AC 失敗＋看到什麼**，待修（受阻、新增要求不進這欄，見下方分流） | verify-deploy（`set <n> needfix`）或 PM 退回；開修時 develop start 移回 In Progress | 工程師 |
 | `Done` | 符合 Definition of Done；issue closed | PM 關 issue（內建 `Item closed → Done` 自動移卡）；工程驗收卡（`acceptance:engineering`）由 verify-deploy 冒煙通過後關；收尾時拔 `human-driving` | — |
 
 **Definition of Done**：AC 全部符合＋已部署到 dev＋驗收通過。預設由 PM 驗收；掛 `acceptance:engineering` 的卡由 dev 冒煙通過＋證據留言即算驗收（見下方「誰驗收」）。merge 不等於 Done；沒掛這個 label 的卡，AI 冒煙通過也不等於 Done。
 
 每張 Review／Acceptance／Need Fix 的卡要有一則最新的狀態 comment（PR 連結、等誰做什麼、驗收方式），PM 只看 board 也能追。Acceptance 的交接留言用 [issue-status-comment.md](../../../plugin/templates/issue-status-comment.md) 的「交給 PM 驗收」段：PM 步驟只放畫面上做得到、看得到的操作；API 送出內容／回讀、regression test、log 放「工程證據（已驗，PM 不需重做）」；發布前先依 [最新交接檢查](../../../plugin/docs/repeatable-acceptance.md) 準備最新 origin/main 的乾淨隔離 checker，再在該 checkout 跑 `pnpm -s tsx bin/pipeline/acceptance-lint.ts <留言檔> --issue <n> --coverage <coverage.json>`。
+
+**移 Acceptance 的關卡**：`set <n> accept` 會讀 issue 留言，找最新一則交接留言（帶 `<!-- daodao:acceptance-request -->`，或內文寫「請驗收／請 PM 驗收」）。缺標記或缺 `@peggy1213-create` 就拒絕移卡、不指派 PM，並列出缺什麼；其他 acceptance-lint 文字規則只警告。卡片掛 `acceptance:engineering` 也拒絕（工程驗收卡不進 Acceptance）。手寫「請 PM 驗收」不能取代範本：PM 驗收工具只讀最新一則帶標記的留言，不會退回去用舊的（#555、#614、#615）。真的要跳過時用 `--skip-handoff-check "<原因>"`，原因會印在 log。
 
 同一張 PM 驗收卡裡，個別 AC 只能用 API 或測試驗時，依原始契約分類並附工程證據，不列入 PM 步驟；完整 Required AC 覆蓋與正式結果都通過才可關卡。coverage 建立與關卡前檢查見 [原始 AC 覆蓋檢查](../test-acceptance/references/ac-coverage.md)，不以局部 PASS 取代整卡驗收。
 

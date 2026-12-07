@@ -309,3 +309,83 @@ export function lintQuotedCopy(body: string, localeValues: string[]): Acceptance
   }
   return findings;
 }
+
+export type HandoffComment = { body: string; url: string; author?: string; createdAt: string };
+export type HandoffCheck = { problems: string[]; warnings: string[] };
+
+const REPORT_MARKER_RE = /<!--\s*daodao:acceptance-report\b/;
+/** 交接意圖：「請驗收」「請 PM 驗收」「重新請驗收」；「請驗收留言」「請驗收步驟」是在提舊留言，不算新交接 */
+const HANDOFF_INTENT_RE = /請\s*(?:PM\s*|幫忙\s*)?驗收(?!\s*(?:留言|步驟))/;
+/** PM 驗收工具要同一則留言同時有標記與 @PM 才會照著驗（#245、#346）；其餘文字規則交給 acceptance-lint */
+const BLOCKING_RULES = new Set(["request-marker-missing", "pm-mention-missing"]);
+
+/**
+ * `board.ts set <n> acceptance` 的關卡：PM 驗收工具（test-acceptance）只讀最新一則帶標記的請驗收留言，
+ * 最新那則不合格時不會退回去用舊的。2026-12-07 #614、#615 手寫「請 PM 驗收」後直接移卡，
+ * PM 一開始驗收就被判 BLOCKED；這裡在移卡前先擋下。
+ * problems 非空就不能移；warnings 是 acceptance-lint 其他文字規則，只提醒（帶標記的重驗留言，如 #567
+ * 「重新請驗收」標題，PM 已照常驗收過）。
+ */
+export function checkAcceptanceHandoff(
+  comments: readonly HandoffComment[],
+  labels: readonly string[],
+  engineeringLabel = "acceptance:engineering",
+  pmLogin = "peggy1213-create"
+): HandoffCheck {
+  if (labels.includes(engineeringLabel)) {
+    return {
+      problems: [`卡片掛 ${engineeringLabel}：工程驗收卡冒煙通過後留證據並關 issue，不進 Acceptance（見 move-board-card「誰驗收」）`],
+      warnings: [],
+    };
+  }
+  const handoffs = [...comments]
+    .filter((c) => c.author !== pmLogin && !REPORT_MARKER_RE.test(c.body))
+    .filter((c) => REQUEST_MARKER_RE.test(c.body) || HANDOFF_INTENT_RE.test(c.body))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const latest = handoffs.at(-1);
+  if (!latest) {
+    return {
+      problems: [
+        `找不到請驗收留言：先依 verify-deploy 用 plugin/templates/issue-status-comment.md「交給 PM 驗收」範本發留言（第一行 ${REQUEST_MARKER}），並通過 acceptance-lint，再移 Acceptance`,
+      ],
+      warnings: [],
+    };
+  }
+  const findings = lintAcceptanceComment(latest.body);
+  const format = (f: AcceptanceLintFinding) => `  - [${f.rule}] ${f.message}`;
+  const blocking = findings.filter((f) => BLOCKING_RULES.has(f.rule));
+  const others = findings.filter((f) => !BLOCKING_RULES.has(f.rule));
+  if (blocking.length) {
+    return {
+      problems: [
+        `最新的請驗收留言 ${latest.url} 不符合範本，PM 驗收工具會直接判 BLOCKED；改用 verify-deploy 重發（舊留言不用刪，工具只讀最新一則帶標記的）：`,
+        ...findings.map(format),
+      ],
+      warnings: [],
+    };
+  }
+  return {
+    problems: [],
+    warnings: others.length ? [`最新的請驗收留言 ${latest.url} 還有 acceptance-lint 文字問題，請確認：`, ...others.map(format)] : [],
+  };
+}
+
+/** 移卡後實際會有的標籤：同一次 `set --add-label／--remove-label` 的變更要算進關卡判斷 */
+export function labelsAfterChange(
+  current: readonly string[],
+  add: readonly string[],
+  remove: readonly string[]
+): string[] {
+  return [...new Set([...current.filter((l) => !remove.includes(l)), ...add])];
+}
+
+/** `--skip-handoff-check` 必須帶非空白、不是下一個參數的原因；沒帶這個旗標回 null */
+export function skipReasonError(argv: readonly string[]): string | null {
+  const i = argv.indexOf("--skip-handoff-check");
+  if (i < 0) return null;
+  const reason = argv[i + 1];
+  if (reason === undefined || !reason.trim() || reason.startsWith("--")) {
+    return '--skip-handoff-check 需要原因：--skip-handoff-check "<原因>"';
+  }
+  return null;
+}
