@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { checkAcceptanceHandoff, type HandoffComment } from "../acceptance.js";
+import { checkAcceptanceHandoff, labelsAfterChange, skipReasonError, type HandoffComment } from "../acceptance.js";
 import { ENGINEERING_ACCEPTANCE_LABEL, PM_LOGIN } from "../types.js";
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), "fixtures/acceptance");
@@ -96,5 +96,25 @@ describe("checkAcceptanceHandoff（board.ts set <n> acceptance 的關卡）", ()
     const { problems } = checkAcceptanceHandoff([comment(goodHandoff)], [ENGINEERING_ACCEPTANCE_LABEL]);
 
     expect(problems.join("\n")).toMatch(ENGINEERING_ACCEPTANCE_LABEL);
+  });
+});
+
+describe("board.ts set accept 的參數（review 回饋）", () => {
+  it("同一次指令加上 acceptance:engineering 也擋下；同時拔掉則以拔掉後的標籤判斷", () => {
+    const good = [comment(goodHandoff)];
+
+    expect(checkAcceptanceHandoff(good, labelsAfterChange([], [ENGINEERING_ACCEPTANCE_LABEL], [])).problems).not.toEqual([]);
+    expect(
+      checkAcceptanceHandoff(good, labelsAfterChange([ENGINEERING_ACCEPTANCE_LABEL], [], [ENGINEERING_ACCEPTANCE_LABEL]))
+        .problems
+    ).toEqual([]);
+  });
+
+  it("--skip-handoff-check 的原因不能是空白或下一個參數", () => {
+    expect(skipReasonError(["set", "1", "accept", "--skip-handoff-check", "--add-label", "x"])).toMatch(/原因/);
+    expect(skipReasonError(["set", "1", "accept", "--skip-handoff-check"])).toMatch(/原因/);
+    expect(skipReasonError(["set", "1", "accept", "--skip-handoff-check", "  "])).toMatch(/原因/);
+    expect(skipReasonError(["set", "1", "accept", "--skip-handoff-check", "PM 口頭確認改人工驗收"])).toBeNull();
+    expect(skipReasonError(["set", "1", "accept"])).toBeNull();
   });
 });

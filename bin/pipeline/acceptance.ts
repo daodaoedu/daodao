@@ -369,3 +369,23 @@ export function checkAcceptanceHandoff(
     warnings: others.length ? [`最新的請驗收留言 ${latest.url} 還有 acceptance-lint 文字問題，請確認：`, ...others.map(format)] : [],
   };
 }
+
+/** 移卡後實際會有的標籤：同一次 `set --add-label／--remove-label` 的變更要算進關卡判斷 */
+export function labelsAfterChange(
+  current: readonly string[],
+  add: readonly string[],
+  remove: readonly string[]
+): string[] {
+  return [...new Set([...current.filter((l) => !remove.includes(l)), ...add])];
+}
+
+/** `--skip-handoff-check` 必須帶非空白、不是下一個參數的原因；沒帶這個旗標回 null */
+export function skipReasonError(argv: readonly string[]): string | null {
+  const i = argv.indexOf("--skip-handoff-check");
+  if (i < 0) return null;
+  const reason = argv[i + 1];
+  if (reason === undefined || !reason.trim() || reason.startsWith("--")) {
+    return '--skip-handoff-check 需要原因：--skip-handoff-check "<原因>"';
+  }
+  return null;
+}

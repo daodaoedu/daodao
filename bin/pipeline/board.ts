@@ -22,7 +22,7 @@
  * (dev smoke passed → Acceptance, failed → Need Fix), collect-pr-feedback (→ Need Fix)
  * and request-feature (→ Todo). Done comes from the PM closing the issue (built-in workflow).
  */
-import { checkAcceptanceHandoff } from "./acceptance.js";
+import { checkAcceptanceHandoff, labelsAfterChange, skipReasonError } from "./acceptance.js";
 import { auditCards, pendingDecisions, resolveCategory, resolveStatus, type AuditCard, type PendingCard } from "./lib.js";
 import {
   addBoardItem,
@@ -77,15 +77,17 @@ function categoryArg(input: string): BoardCategory {
 }
 
 /** 移 Acceptance 前確認 PM 驗收工具讀得到合格的請驗收留言；不合格就整個不動（不指派、不移卡）。 */
-function guardAcceptanceHandoff(num: number): void {
+function guardAcceptanceHandoff(num: number, add: string[], remove: string[]): void {
+  const skipError = skipReasonError(argv);
+  if (skipError) die(skipError);
   const skipReason = optValues("--skip-handoff-check")[0];
   if (skipReason !== undefined) {
-    if (!skipReason.trim()) die("--skip-handoff-check 需要原因：--skip-handoff-check \"<原因>\"");
     console.log(`⚠️ #${num} 跳過請驗收留言檢查，原因：${skipReason}`);
     return;
   }
   const comments = getIssueComments([num], 100, true).get(num) ?? [];
-  const labels = getCentralIssueLinks([num]).get(num)?.labels ?? [];
+  const current = getCentralIssueLinks([num]).get(num)?.labels ?? [];
+  const labels = labelsAfterChange(current, add, remove);
   const { problems, warnings } = checkAcceptanceHandoff(comments, labels, ENGINEERING_ACCEPTANCE_LABEL, PM_LOGIN);
   if (problems.length) die([`❌ #${num} 不能移 Acceptance：`, ...problems].join("\n"));
   for (const w of warnings) console.log(`⚠️ ${w}`);
@@ -106,7 +108,7 @@ function cmdSet(): void {
   const add = optValues("--add-label");
   const remove = optValues("--remove-label");
   const assign = statusName === "Acceptance" ? [PM_LOGIN] : [];
-  if (statusName === "Acceptance") guardAcceptanceHandoff(num);
+  if (statusName === "Acceptance") guardAcceptanceHandoff(num, add, remove);
 
   let item = findItem(num);
   const tag = DRY_RUN ? "[dry-run] " : "";
