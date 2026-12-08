@@ -34,15 +34,21 @@ rclone config create gdrive drive scope=drive.file \
    ```
    在 Codex 裡執行時，這個指令要連 Google API，sandbox 會擋網路：一開始就請求在 sandbox 外執行，不要先在 sandbox 內試。repo 的 `.codex/rules/daodao.rules` 已放行這個指令，信任專案後不會再跳核准。
    腳本**只上傳 HTML 引用到的截圖**到 `gdrive:dev-task-verify-reports/<task-slug>/evidence/`（evidence/ 裡的 log、API 回應、未遮罩截圖不會上傳）、替換 HTML 裡的截圖網址、建立 Google 文件，最後印出 `{"docUrl": ...}`。HTML 引用了 evidence/ 裡沒有的檔案會直接失敗並列出檔名，不會產出缺圖的報告。上傳前可用 `upload-report.py files --html <report.html> --evidence <dir>` 看會傳哪些檔。
-3. **權限**：引用的截圖本身仍會公開，含信箱等個資的畫面先遮罩或裁切再放進報告（#451 曾把未遮罩截圖連同 log 整包同步上去）。腳本預設把 task 資料夾與文件設成「知道連結的人都能看」（不會被搜尋索引，但連結外流就能被任何人開）——Google 文件轉檔伺服器要嵌入圖片必須能公開抓取到，沒有更窄的做法。**內容若明顯敏感（正式環境真實個資、機密商業資料）先跟使用者確認**；不公開就加 `--no-public`，代價是圖片嵌不進去。一般 dev 環境截圖預設可以直接做。
-4. 把 `docUrl` 記進 task.md「驗證」區塊最上方，並帶進 finish 階段 issue comment。
+3. **權限**：引用的截圖本身仍會公開，含信箱等個資的畫面先遮罩或裁切再放進報告（#451 曾把未遮罩截圖連同 log 整包同步上去）。一般產品任務維持預設的公開模式：task 資料夾與文件設成「知道連結的人都能看」（不會被搜尋索引，但連結外流就能被任何人開），PM 驗收要靠連結直接開。`dev-task-verify-reports/` 根資料夾本身就是公開的，放在底下的檔案都會繼承、事後在文件上刪不掉（`cannotDeletePermission`）。
+4. **資安任務必用私人模式**：任務涉及認證、權限、secrets、注入、XSS／CSRF、個資，或基礎設施強化——只要報告會描述尚未修好的漏洞——上傳指令加 `--private`（或設 `DAODAO_VERIFY_REPORT_PRIVATE=1`；舊的 `--no-public` 現在等同 `--private`）。正式環境真實個資、機密商業資料也走這個模式。腳本會：
+   - 放進不分享的 `daodao-verify-reports-private/<task-slug>/`；這個根資料夾若被分享出去，直接失敗、不上傳
+   - 只在轉檔那一刻暫時開放 task 資料夾（Google 文件轉檔伺服器要公開抓得到截圖才嵌得進去），轉完立刻撤掉，並回讀資料夾、文件、截圖的權限確認沒有任何「知道連結的人」權限；撤不掉就以非零結束，不印出連結——這時不要貼任何連結，到 Drive 手動取消分享後重跑
+   - Drive API 限流（`rateLimitExceeded`／429）會自動退避重試
+
+   **私人報告的連結怎麼給**：公開 repo（daodao、daodao-f2e、daodao-server、daodao-ai-backend、daodao-admin-ui；以 `gh repo view <repo> --json visibility` 為準）的 issue 留言與 PR body **不要貼連結**，改寫「驗證報告為私人文件，需要請向維護者索取」，再用 Drive 直接分享給 reviewer 的帳號；私有 repo 只把連結放在 PR body，issue 留言同樣改寫那句話。task.md 照常記連結（不進 repo）。注意：`pr-evidence-gate`／`pre-pr-gate.sh` 目前仍要求「## 驗證證據」的「報告」那行有 https 連結，公開 repo 的資安 PR 會被擋，先停下來請維護者決定，不要為了過閘門貼出連結。
+5. 把 `docUrl` 記進 task.md「驗證」區塊最上方，並帶進 finish 階段 issue comment（私人報告依上一步改寫）。
 
 ## finish 階段 issue comment 範本追加
 
 ```
 ## ✅ 驗收完成，已發 PR
 - PR: [<repo>#<n>](<url>)
-- 驗證報告（Google 文件，含截圖）: [Task <n> 驗證報告](<doc url>)
+- 驗證報告（Google 文件，含截圖）: [Task <n> 驗證報告](<doc url>)（私人報告改寫：驗證報告為私人文件，需要請向維護者索取）
 - 瀏覽器驗證：<通過項目摘要>
 - Known incomplete scope: <none 或列項目>
 ```

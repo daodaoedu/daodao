@@ -11,11 +11,16 @@ HTML 裡的截圖寫成 <img src="evidence/<檔名>">，上傳後自動換成 Dr
 只想看換完的 HTML（不上傳）：
 
   python3 upload-report.py rewrite --html report.html --ids lsjson.json
+
+資安類任務（描述尚未修好的漏洞）加 --private，或設環境變數 DAODAO_VERIFY_REPORT_PRIVATE=1：
+報告放進不分享的 daodao-verify-reports-private/，轉檔後撤掉所有「知道連結的人」權限並回讀確認，
+撤不掉就以非零結束。
 """
 
 import argparse
 import json
 import os
+import random
 import re
 import subprocess
 import sys
@@ -26,6 +31,13 @@ import urllib.request
 import uuid
 
 ROOT_DIR = 'dev-task-verify-reports'
+# 公開根資料夾本身是「知道連結的人可看」，放在底下的檔案都會繼承、刪不掉（cannotDeletePermission）；
+# 私人報告一律放在這個由 rclone 身分建立、不分享的根資料夾
+PRIVATE_ROOT_DIR = 'daodao-verify-reports-private'
+PRIVATE_ENV = 'DAODAO_VERIFY_REPORT_PRIVATE'
+# 測試用：指向假的 Drive API；正式使用不要設
+DRIVE_API = os.environ.get('DAODAO_DRIVE_API', 'https://www.googleapis.com').rstrip('/')
+MAX_ATTEMPTS = 6
 IMG_SRC = re.compile(r'''src=(["'])evidence/([^"']+)\1''')
 
 
@@ -74,31 +86,93 @@ def access_token(remote):
     return json.loads(conf[remote]['token'])['access_token']
 
 
-def drive_request(token, url, body, content_type):
-    for attempt in range(4):
-        req = urllib.request.Request(
-            url, data=body, method='POST',
-            headers={'Authorization': f'Bearer {token}', 'Content-Type': content_type},
-        )
+class DriveError(SystemExit):
+    """沒被接住時跟原本一樣印訊息、以非零結束；私人模式撤權限時接住它，繼續處理其他檔案。"""
+
+    def __init__(self, code, detail):
+        super().__init__(f'Drive API {code}：{detail}')
+        self.status = code
+        self.detail = detail
+
+
+def backoff_seconds(attempt):
+    base = float(os.environ.get('DAODAO_DRIVE_BACKOFF_BASE', '2'))
+    return base * (2 ** attempt) + random.uniform(0, base)
+
+
+def rate_limited(code, detail):
+    # rclone 共用 client 常撞 rateLimitExceeded（403）；429 是 Drive 的另一種限流回應
+    return code == 429 or (code == 403 and ('rateLimitExceeded' in detail or 'userRateLimitExceeded' in detail))
+
+
+def drive_request(token, url, body=None, content_type=None, method='POST'):
+    headers = {'Authorization': f'Bearer {token}'}
+    if content_type:
+        headers['Content-Type'] = content_type
+    for attempt in range(MAX_ATTEMPTS):
+        req = urllib.request.Request(url, data=body, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req) as res:
                 return json.loads(res.read() or b'{}')
         except urllib.error.HTTPError as e:
-            detail = e.read().decode()
-            if e.code == 403 and 'rateLimitExceeded' in detail and attempt < 3:
-                time.sleep(20)
+            detail = e.read().decode(errors='replace')
+            if rate_limited(e.code, detail) and attempt < MAX_ATTEMPTS - 1:
+                time.sleep(backoff_seconds(attempt))
                 continue
-            raise SystemExit(f'Drive API {e.code}：{detail}')
+            raise DriveError(e.code, detail)
 
 
 # supportsAllDrives：remote 設了 team_drive（團隊共用雲端硬碟）時 Drive API 才找得到父資料夾；個人雲端硬碟不受影響
+def permissions_url(file_id, permission_id=None):
+    suffix = f'/{permission_id}' if permission_id else ''
+    return f'{DRIVE_API}/drive/v3/files/{file_id}/permissions{suffix}?supportsAllDrives=true'
+
+
 def make_public(token, file_id):
-    drive_request(
+    return drive_request(
         token,
-        f'https://www.googleapis.com/drive/v3/files/{file_id}/permissions?sendNotificationEmail=false&supportsAllDrives=true',
+        permissions_url(file_id) + '&sendNotificationEmail=false',
         json.dumps({'role': 'reader', 'type': 'anyone'}).encode(),
         'application/json',
     )
+
+
+def public_permissions(token, file_id):
+    res = drive_request(token, permissions_url(file_id) + '&fields=permissions(id,type,role)', method='GET')
+    return [p for p in res.get('permissions', []) if p.get('type') == 'anyone']
+
+
+def revoke_public(token, file_ids, check_ids=()):
+    """撤掉 file_ids 上所有「知道連結的人」權限，再回讀 file_ids + check_ids 確認一個都不剩。
+
+    先撤資料夾再撤文件：文件從資料夾繼承的權限只能在資料夾上刪。
+    回傳仍公開或無法確認的檔案 ID；空清單才算撤乾淨。
+    """
+    for file_id in file_ids:
+        try:
+            for p in public_permissions(token, file_id):
+                try:
+                    drive_request(token, permissions_url(file_id, p['id']), method='DELETE')
+                except DriveError as e:
+                    print(f'撤不掉 {file_id} 的公開權限：{e.status} {e.detail}', file=sys.stderr)
+        except DriveError as e:
+            print(f'讀不到 {file_id} 的權限：{e.status} {e.detail}', file=sys.stderr)
+    # 繼承權限的移除可能慢一點才生效，回讀不過就等一下再讀
+    pending = list(dict.fromkeys([*file_ids, *check_ids]))
+    for attempt in range(3):
+        still = []
+        for file_id in pending:
+            try:
+                if public_permissions(token, file_id):
+                    still.append(file_id)
+            except DriveError:
+                still.append(file_id)
+        if not still:
+            return []
+        pending = still
+        if attempt < 2:
+            time.sleep(backoff_seconds(attempt))
+    return pending
 
 
 def upload_doc(token, title, folder_id, html):
@@ -110,7 +184,7 @@ def upload_doc(token, title, folder_id, html):
     ).encode()
     return drive_request(
         token,
-        'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true',
+        f'{DRIVE_API}/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink&supportsAllDrives=true',
         body,
         f'multipart/related; boundary={boundary}',
     )
@@ -124,12 +198,19 @@ def folder_id(remote, parent, name):
 
 
 def upload(args):
-    task_dir = f'{ROOT_DIR}/{args.slug}'
+    root = PRIVATE_ROOT_DIR if args.private else ROOT_DIR
+    task_dir = f'{root}/{args.slug}'
     evidence_dir = f'{args.remote}:{task_dir}/evidence'
     with open(args.html, encoding='utf-8') as f:
         source_html = f.read()
     names = referenced_files(source_html, args.evidence)
     rclone('mkdir', evidence_dir)
+    token = access_token(args.remote)
+    if args.private:
+        # 私人根資料夾若被人手動分享出去，底下的報告全都會繼承公開權限：先擋下，不上傳任何東西
+        root_id = folder_id(args.remote, '', PRIVATE_ROOT_DIR)
+        if public_permissions(token, root_id):
+            raise SystemExit(f'{PRIVATE_ROOT_DIR}/ 被設成「知道連結的人可看」，先到 Drive 取消分享再上傳')
     with tempfile.NamedTemporaryFile('w', encoding='utf-8', suffix='.txt') as files_from:
         files_from.write(''.join(f'{n}\n' for n in names))
         files_from.flush()
@@ -139,15 +220,37 @@ def upload(args):
     ids = {n: uploaded[n] for n in names if n in uploaded}
     html = rewrite_html(source_html, ids)
 
-    token = access_token(args.remote)
-    task_folder = folder_id(args.remote, ROOT_DIR, args.slug)
-    # Google 文件轉檔時要能公開抓到圖片才嵌得進去；設在 task 資料夾會套用到裡面所有檔案
-    if not args.no_public:
+    task_folder = folder_id(args.remote, root, args.slug)
+    if args.private:
+        doc = upload_private(token, args.title, task_folder, html, list(ids.values()))
+    else:
+        # Google 文件轉檔時要能公開抓到圖片才嵌得進去；設在 task 資料夾會套用到裡面所有檔案
         make_public(token, task_folder)
-    doc = upload_doc(token, args.title, task_folder, html)
-    if not args.no_public:
+        doc = upload_doc(token, args.title, task_folder, html)
         make_public(token, doc['id'])
-    print(json.dumps({'docUrl': doc['webViewLink'], 'docId': doc['id'], 'images': len(ids)}, ensure_ascii=False))
+    print(json.dumps(
+        {'docUrl': doc['webViewLink'], 'docId': doc['id'], 'images': len(ids), 'private': args.private},
+        ensure_ascii=False,
+    ))
+    if args.private:
+        print('私人報告：公開 repo 的 issue 留言不要貼這個連結，寫「驗證報告為私人文件，需要請向維護者索取」', file=sys.stderr)
+
+
+def upload_private(token, title, task_folder, html, image_ids):
+    """轉檔期間暫時開放 task 資料夾讓 Google 文件抓得到截圖，轉完立刻撤掉並回讀確認。"""
+    doc = None
+    try:
+        make_public(token, task_folder)
+        doc = upload_doc(token, title, task_folder, html)
+    finally:
+        targets = [task_folder] + ([doc['id']] if doc else [])
+        leaked = revoke_public(token, targets, image_ids)
+        if leaked:
+            raise SystemExit(
+                f'私人報告仍有「知道連結的人可看」權限沒撤掉：{", ".join(leaked)}。'
+                '不要貼出連結，到 Drive 手動取消分享後再重跑'
+            )
+    return doc
 
 
 def main(argv):
@@ -175,8 +278,15 @@ def main(argv):
     p.add_argument('--html', required=True, help='報告 HTML，截圖寫成 src="evidence/<檔名>"')
     p.add_argument('--title', required=True)
     p.add_argument('--remote', default='gdrive')
-    p.add_argument('--no-public', action='store_true', help='內容敏感時用：不開「知道連結的人可看」，圖片會嵌不進去')
-    upload(p.parse_args(argv))
+    p.add_argument(
+        '--private', action='store_true',
+        help=f'資安類任務必用：放進不分享的 {PRIVATE_ROOT_DIR}/，轉檔後撤掉公開權限並確認；也可設 {PRIVATE_ENV}=1',
+    )
+    # 舊旗標：公開根資料夾本身已公開，只是不加權限擋不住繼承，改當成 --private
+    p.add_argument('--no-public', action='store_true', help='同 --private（舊名）')
+    args = p.parse_args(argv)
+    args.private = args.private or args.no_public or os.environ.get(PRIVATE_ENV, '') not in ('', '0', 'false')
+    upload(args)
 
 
 if __name__ == '__main__':
