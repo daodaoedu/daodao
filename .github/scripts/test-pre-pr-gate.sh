@@ -263,6 +263,21 @@ expect_block "PR body 缺驗證證據" "$code" "缺「## 驗證證據」"
 printf '## 驗證證據\n- 沒放連結\n\n## Test plan\n- [x] ok\n' > "$t/notes/body.md"
 code=$(run_hook "$t/daodao-server" "$(pr_cmd "$t/daodao-server" "$t/notes/body.md")")
 expect_block "PR body 驗證證據沒連結" "$code" "沒有驗證報告連結"
+# 9b. 資安任務的私人報告：只有原文標記能代替連結，近似寫法不算
+printf '## 驗證證據\n- 驗證報告：驗證報告為私人文件，需要請向維護者索取\n讀取權限驗證：不適用：此案例只測報告連結\n\n## Test plan\n- [x] ok\n' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-server" "$(pr_cmd "$t/daodao-server" "$t/notes/body.md")")
+expect_pass "PR body 私人報告標記代替連結" "$code"
+printf '## 驗證證據\n- 驗證報告：驗證報告是私人檔案，請找維護者\n讀取權限驗證：不適用：此案例只測報告連結\n\n## Test plan\n- [x] ok\n' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-server" "$(pr_cmd "$t/daodao-server" "$t/notes/body.md")")
+expect_block "PR body 近似私人報告寫法不算" "$code" "沒有驗證報告連結"
+t=$(make_task daodao-f2e "$(task_md verified '核心旅程不適用：純 CSS 對齊，diff 未碰任何 form／mutation／controller' '- none')")
+printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊\n- 驗證報告：驗證報告為私人文件，需要請向維護者索取/' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
+expect_pass "UI repo 不適用＋私人報告標記可放行" "$code"
+printf '%s\n' "$GOOD_BODY" | sed 's/^- 驗證報告:.*/核心旅程不適用：純 CSS 對齊\n- 驗證報告：私人文件，請向維護者索取/' > "$t/notes/body.md"
+code=$(run_hook "$t/daodao-f2e" "$(pr_cmd "$t/daodao-f2e" "$t/notes/body.md")")
+expect_block "UI repo 不適用＋近似寫法仍擋" "$code" "不免畫面證據"
+t=$(make_task daodao-server "$(task_md verified "$GOOD_MATRIX" '- none')")
 code=$(run_hook "$t/daodao-server" "cd $t/daodao-server && gh pr create --base dev --title t --body \"\$(cat <<'EOF'
 $GOOD_BODY
 EOF

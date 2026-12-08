@@ -76,7 +76,7 @@ gh pr create --base dev \
 - **沿用既有 PR 時不跑 `gh pr create`**（見 start 1.1a 第 4 步）：**先** `gh pr edit <pr> --title ... --body-file "$TASK/notes/pr-body-<repo>.md"` 換成正式標題與 body（同樣要過發 PR 閘門；POC 原本的 body 過不了閘門，先 push 會被 `pre-pr-gate.sh` 依既有 body 擋下），**再** push 到原分支，PR 是 draft 就 `gh pr ready <pr>`；原作者的 commit 保留，不 force push
 - **base 是 `dev`**（main 只收 dev/hotfix/release）；daodao-worker、daodao-infra 沒有 `dev`，base 用 `main`，步驟 2 的 rebase 也改對 `origin/main`
 - PR body 用獨立一行 `Refs daodaoedu/daodao#<n>` 引用中央 issue（root 與 sub-repo 都寫完整 `owner/repo#n`，`board.ts audit` 靠這行認定實作 PR）。**不要寫 `Closes`／`Fixes`／`Resolves`（含過去式、加冒號、接 issue URL）**：PR merge 時 GitHub 會自動關中央 issue，board 內建 `Item closed → Done` 把卡移到 Done，跳過 dev 冒煙與 PM 驗收（#333、#335、#337 就這樣被關）。中央卡只由 PM 驗收通過（或 `acceptance:engineering` 卡由 verify-deploy 冒煙通過）後關閉。CI 的 `pr-evidence-gate` 會偵測這類寫法並報錯
-- **PR body 必須有「## 驗證證據」區塊**：驗證報告連結 + 核心旅程矩陣（證據欄可省）。沒有寫入路徑的任務用 task.md 那行 `核心旅程不適用：<原因>` 取代矩陣，**報告連結照樣要放**——「不適用」只免矩陣、不免畫面證據；改到介面的小改動可改貼前後截圖（拖進 PR 描述產生的 `github.com/user-attachments/...`）。CI 的 `pr-evidence-gate` 會讀這段（模式看 repo variable `PR_EVIDENCE_GATE_MODE`：daodao-f2e、daodao-server 為 `block` 且是 dev 的 required check，其餘 repo 未設定＝warn）；本機 `pre-pr-gate.sh` 也會擋。body 一律用 `--body-file`，不要 `--body "..."`（會產生字面 `\n`）
+- **PR body 必須有「## 驗證證據」區塊**：驗證報告連結 + 核心旅程矩陣（證據欄可省）。沒有寫入路徑的任務用 task.md 那行 `核心旅程不適用：<原因>` 取代矩陣，**報告連結照樣要放**——「不適用」只免矩陣、不免畫面證據；改到介面的小改動可改貼前後截圖（拖進 PR 描述產生的 `github.com/user-attachments/...`）。CI 的 `pr-evidence-gate` 會讀這段（模式看 repo variable `PR_EVIDENCE_GATE_MODE`：daodao-f2e、daodao-server 為 `block` 且是 dev 的 required check，其餘 repo 未設定＝warn）；本機 `pre-pr-gate.sh` 也會擋。私人模式（資安任務）的報告連結不貼在公開 repo 的 PR body 與 issue 留言，規則見 [verify-report.md](../verify-report.md) 步驟 4。body 一律用 `--body-file`，不要 `--body "..."`（會產生字面 `\n`）
 - body 沿用 Why／How 格式：`auto-pr-description` workflow 在 PR 開啟時會用 Workers AI 重寫沒有這兩段的 body；它看到「## 驗證證據」會跳過，但 Why／How 仍是全 repo 的 PR 格式
 - 跨 repo 時在各 PR body 互相引用並標注 merge 順序：
 
@@ -99,7 +99,7 @@ gh issue comment <n> --repo daodaoedu/<repo> --body "$(cat <<'EOF'
 <!-- daodao-delivery:pr-opened-<repo>#<pr> -->
 ## ✅ 驗收完成，已發 PR
 - PR: [<repo>#<n>](<url>)（跨 repo 時全部列出 + merge 順序；連結用 Markdown 語法，勿裸貼 URL 接全形標點）
-- 驗證報告（Google 文件，含截圖）: [Task <n> 驗證報告](<verify 階段產出的 doc url>)
+- 驗證報告（Google 文件，含截圖）: [Task <n> 驗證報告](<verify 階段產出的 doc url>)（私人報告改寫：驗證報告為私人文件，需要請向維護者索取）
 - 瀏覽器驗證：<通過項目摘要，對應 task.md 驗證區塊；引用核心旅程 J-ID，例：J-01 建立場次 201、J-02 大寫 slug 被擋、J-03 重複 slug 409 訊息可見>
 - 尚未在 dev 環境冒煙：merge 部署後由 verify-deploy 重跑核心旅程，通過前不視為可用
 - Known incomplete scope: <每項附子 issue 連結 [#<n>](<url>)；未授權開卡的寫（待開卡：<原因>）；沒有就寫 none>
