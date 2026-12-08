@@ -22,7 +22,7 @@
 - 系列與場次 `/lighthouse/programs`：建立系列、建立場次（場次名稱、時間、截止日、人數、線上連結、地點、時段、邀請訊息、「建立後立即發佈並產生邀請連結」開關）、發佈、編輯、更多操作、邀請連結／QR code。`?edit=<cohortId>#cohort-<cohortId>` 直接展開編輯。
 - 場次管理（`/lighthouse/programs/<programId>/cohorts/<cohortId>/...`，五個分頁）：
   - 儀表板 `dashboard`：實踐篩選、已加入／已啟用／活躍人數、實踐概況（日期區間）、節律熱力圖、標籤、心情、趨勢。
-  - 名單 `roster`：以 email 清單或 CSV 邀請成員（預覽名單 → 寄出邀請）、重寄、移除成員、邀請連結、重置加入連結、暫停／恢復加入。
+  - 名單 `roster`：以 email 清單或 CSV 邀請成員（預覽名單 → 寄出邀請）、重寄、移除成員、邀請連結、重置加入連結、暫停／恢復加入。用個人邀請連結加入、但帳號信箱與受邀信箱不同的參與者，名字旁顯示「信箱不同」標記，點開看說明（`emailMismatchAt`，apps/product/src/components/lighthouse/cohort-roster.tsx；組織成員同時收到站內通知，點通知回到名單，[#619](https://github.com/daodaoedu/daodao/issues/619)）。
   - 今日焦點 `focus`：「需要鼓勵」「值得慶祝」分頁，對學員開訊息紀錄、寫訊息、看打卡紀錄。
   - 動態 `feed`：活動統計、搜尋與篩選（期間、類型、實踐、僅文字）、活動明細對話框。
   - 成果 `outcome`：階段、概況、AI 摘要（平台 AI／自己的 AI API，產生／重新產生／編輯／儲存）、匯出場次成果報告（新分頁開 `outcome/report`，可列印／儲存 PDF）。
