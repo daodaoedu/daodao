@@ -70,7 +70,7 @@ CREATE TABLE cohorts (
 CREATE TABLE cohort_enrollments (
   id           SERIAL PRIMARY KEY,
   cohort_id    INT NOT NULL REFERENCES cohorts(id),
-  email        VARCHAR(255) NOT NULL,          -- 聯絡紀錄，非身分
+  email        VARCHAR(255) NOT NULL,          -- 聯絡紀錄，非身分；個人邀請加入時用於軟比對（決策 #5）
   user_id      INT REFERENCES users(id),       -- 受邀未註冊為 NULL；加入時回填
   invite_token UUID UNIQUE DEFAULT gen_random_uuid(),
   status       VARCHAR(20) NOT NULL DEFAULT 'invited',  -- invited/joined/exited/removed（removed＝教練移除，審計記操作者）
@@ -78,6 +78,7 @@ CREATE TABLE cohort_enrollments (
   invited_at   TIMESTAMPTZ DEFAULT now(),
   joined_at    TIMESTAMPTZ,
   exited_at    TIMESTAMPTZ,
+  email_mismatch_at TIMESTAMPTZ,               -- 個人邀請加入且帳號信箱≠受邀信箱的時間；NULL＝相符或非個人邀請（決策 #5）
   UNIQUE (cohort_id, email)
 );
 CREATE INDEX idx_enrollments_cohort_status ON cohort_enrollments(cohort_id, status);
@@ -128,7 +129,7 @@ CREATE UNIQUE INDEX idx_draft_once
 | 2 | 快照表進 MVP | 「學員退出後聚合保留歷史」已是承諾規則，即時計算會默默違反；兼解儀表板效能與期滿只留聚合（使用者確認） |
 | 3 | 逾期邀請 email 自動清除：**暫不做** | 使用者決定先不處理；記為後續個資強化項 |
 | 4 | `cohorts.status` 只存編輯狀態（draft/published/archived），進行中/已結束由日期推導 | 免 cron 翻狀態的資料不一致風險；90 天唯讀同理以 `end_date+90` 推導 |
-| 5 | 身分綁定以 enrollment 的 `invite_token` 為準，email 降級為聯絡紀錄 | 解「報課 email ≠ 島島帳號 email」的真實邊角；夥伴名單頁顯示不受影響 |
+| 5 | 身分綁定以 enrollment 的 `invite_token` 為準，email 降級為聯絡紀錄；個人邀請加入時做**軟比對**：帳號信箱與受邀信箱（去前後空白、不分大小寫）不同時仍可加入，但記 `email_mismatch_at`、站內通知組織成員與本期帶領人，名單標「信箱不同」讓帶領人決定是否移除。受邀信箱為空不比對；帳號沒有信箱視為不同。公開分享連結（`join_token`）不比對 | 解「報課 email ≠ 島島帳號 email」的真實邊角；夥伴名單頁顯示不受影響。軟比對補上「個人邀請連結被轉傳、名額被別的帳號占走時帶領人不知道」的缺口（[daodao-server#378](https://github.com/daodaoedu/daodao-server/issues/378)、[#619](https://github.com/daodaoedu/daodao/issues/619)，2026-12-08 定案） |
 | 6 | `metrics` jsonb 最小形狀：`enrolled / activated / checkins / active_members / top_tags / exited / hour_histogram`（時段節律用的 24 格計數） | 全為計數與聚合、零個人識別——期滿只留快照自動合規 |
 | 7 | 開營者採組織模型（organization ＋ organization_members） | 支援多人共管品牌；個人＝單成員組織；登入門檻＝成員資格（使用者定案） |
 | 8 | 連結時效跟著期走：join_deadline（預設 end_date）＋手動 rotate/停用；個人 invite_token 吃同一窗口 | 固定時鐘效期會逼教練反覆重發連結；期本身就是天然生命週期。過期連結落地頁＝教練名片＋下一期導流（2026-07-21 定案） |
