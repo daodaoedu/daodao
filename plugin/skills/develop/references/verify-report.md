@@ -40,7 +40,7 @@ rclone config create gdrive drive scope=drive.file \
    - 只在轉檔那一刻暫時開放 task 資料夾（Google 文件轉檔伺服器要公開抓得到截圖才嵌得進去），轉完立刻撤掉，並回讀資料夾、文件、截圖的權限確認沒有任何「知道連結的人」權限；撤不掉就以非零結束，不印出連結——這時不要貼任何連結，到 Drive 手動取消分享後重跑
    - Drive API 限流（`rateLimitExceeded`／429）會自動退避重試
 
-   **私人報告的連結怎麼給**：公開 repo（daodao、daodao-f2e、daodao-server、daodao-ai-backend、daodao-admin-ui；以 `gh repo view <repo> --json visibility` 為準）的 issue 留言與 PR body **不要貼連結**，改寫「驗證報告為私人文件，需要請向維護者索取」，再用 Drive 直接分享給 reviewer 的帳號；私有 repo 只把連結放在 PR body，issue 留言同樣改寫那句話。task.md 照常記連結（不進 repo）。注意：`pr-evidence-gate`／`pre-pr-gate.sh` 目前仍要求「## 驗證證據」的「報告」那行有 https 連結，公開 repo 的資安 PR 會被擋，先停下來請維護者決定，不要為了過閘門貼出連結。
+   **私人報告的連結怎麼給**：公開 repo（daodao、daodao-f2e、daodao-server、daodao-ai-backend、daodao-admin-ui；以 `gh repo view <repo> --json visibility` 為準）的 issue 留言與 PR body **不要貼連結**，改寫「驗證報告為私人文件，需要請向維護者索取」，再用 Drive 直接分享給 reviewer 的帳號；私有 repo 只把連結放在 PR body，issue 留言同樣改寫那句話。task.md 照常記連結（不進 repo）。PR body「## 驗證證據」的報告那行寫 `- 驗證報告：驗證報告為私人文件，需要請向維護者索取`：`pr-evidence-gate`（CI）與 `pre-pr-gate.sh` 只認「驗證報告為私人文件」這句原文代替報告連結，換句話說（「私人檔案」「請找維護者」）一樣會被擋；這句只免連結，核心旅程矩陣、讀取權限宣告等其他證據要求照舊。不要為了過閘門貼出連結。
 5. 把 `docUrl` 記進 task.md「驗證」區塊最上方，並帶進 finish 階段 issue comment（私人報告依上一步改寫）。
 
 ## finish 階段 issue comment 範本追加

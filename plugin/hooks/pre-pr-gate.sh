@@ -24,6 +24,8 @@
 set -euo pipefail
 
 HOOKS_DIR="$(cd "$(dirname "$0")" && pwd)"
+# 資安任務的私人驗證報告不貼連結（develop verify-report.md 步驟 4），只有這句原文能代替報告連結；與 CI check-pr-evidence.sh 同一句
+PRIVATE_REPORT_MARKER='驗證報告為私人文件'
 PLUGIN_ROOT="$(cd "$HOOKS_DIR/.." && pwd)"
 source "$HOOKS_DIR/lib.sh"
 hook_normalize_input
@@ -177,11 +179,13 @@ check_body_evidence() {
 $hint}
 EOF
 )"
-  elif ! grep -qE 'https?://|核心旅程不適用[：:]' <<<"$evidence_section"; then
+  elif ! grep -qE 'https?://|核心旅程不適用[：:]' <<<"$evidence_section" \
+    && ! grep -qF "$PRIVATE_REPORT_MARKER" <<<"$evidence_section"; then
     gate_fail "pr-body-evidence-missing" "$target" \
-      "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…），也沒有「核心旅程不適用：<原因>」聲明。${hint:+
+      "❌ ${label}「## 驗證證據」裡沒有驗證報告連結（https://…）或「${PRIVATE_REPORT_MARKER}」，也沒有「核心旅程不適用：<原因>」聲明。${hint:+
 $hint}"
   elif [ "${is_ui_repo:-0}" = 1 ] && ! grep -E 'https?://' <<<"$evidence_section" | grep -q '報告' \
+    && ! grep -qF "$PRIVATE_REPORT_MARKER" <<<"$evidence_section" \
     && ! grep -qE 'https://(github\.com/user-attachments/assets/|(private-)?user-images\.githubusercontent\.com/)' <<<"$evidence_section"; then
     # 「核心旅程不適用」只免旅程矩陣，UI repo 仍要畫面驗證報告（daodao-f2e #1307）
     gate_fail "pr-body-evidence-missing" "$target" \
