@@ -7,6 +7,7 @@ canonical 在 `plugin/skills/`。這裡是完整複本，不是薄入口——`.
 
 | Skill | 收錄 | 備註 |
 |---|---|---|
+| agent-relay | ✅ | 完整 |
 | article-writer | ✅ | 完整 |
 | blog-publisher | ✅ | 完整 |
 | break-down-plan | ✅ | 完整 |
