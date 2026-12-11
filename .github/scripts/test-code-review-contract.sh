@@ -254,9 +254,19 @@ grep -Fq 'git show "$_BASE_REF:.github/scripts/retrieve-context.sh"' "$SKILL_ALL
 grep -Fq 'read the shared review input at $_REVIEW_INPUT' "$SKILL_ALL" \
   || fail "Codex does not receive the shared Context Pack input"
 grep -Fq '@"$_REVIEW_INPUT"' "$SKILL_ALL" || fail "OMP does not receive diff plus Context Pack"
-# OpenCode 在權限全拒時仍讀檔、執行 shell（2026-12-02 review daodao#597），已移出 review；不可再被呼叫
-if grep -Eq '(^|[^`])opencode run' "$SKILL_ALL" || grep -Fq '$_REVIEW_TMP_DIR/opencode.txt' "$SKILL_ALL"; then
-  fail "OpenCode reviewer must not be invoked: it ignored deny-all permissions and ran shell commands"
+# OpenCode 在權限全拒時仍讀檔、執行 shell（daodao#597；2026-12-11 實測仍會），所以權限設定不算防護。
+# 只要 review 會呼叫 OpenCode，就必須同時有：無工具 reviewer agent、sandbox-exec 隔離、--standalone（不連 sandbox 外的常駐 service）
+if grep -Eq '(^|[^`])opencode run|"\$_OC_BIN" run' "$SKILL_ALL" || grep -Fq '$_REVIEW_TMP_DIR/opencode.txt' "$SKILL_ALL"; then
+  grep -Fq '"tools":{"*":false}' "$SKILL_ALL" || fail "OpenCode reviewer must run as a tool-less agent"
+  grep -Fq -- 'run --standalone --agent reviewer' "$SKILL_ALL" || fail "OpenCode reviewer must use the tool-less agent in a standalone server"
+  grep -Fq 'sandbox-exec -f "$_OC_SANDBOX"' "$SKILL_ALL" || fail "OpenCode reviewer must run inside sandbox-exec"
+  SANDBOX_PROFILE="$SCRIPT_DIR/../../plugin/skills/review-change/references/opencode-sandbox.sb"
+  [ -f "$SANDBOX_PROFILE" ] || fail "OpenCode sandbox profile is missing"
+  grep -Fq '(deny process-exec*)' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny executing other programs"
+  grep -Fq '(deny file-read* (subpath (param "HOME")))' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny reading the home directory"
+  grep -Fq '(deny file-write*)' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny writes by default"
+  grep -Fq -- '> "$_OPENCODE_OUT.try"' "$SKILL_ALL" && grep -Fq '_OPENCODE_OUT="$_REVIEW_TMP_DIR/opencode.txt"' "$SKILL_ALL" \
+    || fail "OpenCode reviewer output is not saved"
 fi
 grep -Fq -- '--tools "" < "$_REVIEW_INPUT"' "$SKILL_ALL" || fail "Claude input is missing or tools remain enabled"
 # 步驟 6.5 的誤判過濾與 findings 整合讀 $_REVIEW_TMP_DIR/<engine>.txt；任何引擎沒存檔，它的結果就會被靜靜略過
