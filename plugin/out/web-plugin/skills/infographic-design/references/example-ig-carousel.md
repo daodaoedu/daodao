@@ -30,7 +30,7 @@ Codex 互評一針見血（使用者也同意）：
 
 ## Codex 生圖提示詞（島島色票）
 
-指令：`codex exec --skip-git-repo-check -s workspace-write -c features.image_generation=true --add-dir <OUT> - < prompt.md`（提示詞從 stdin 給）。多張可平行跑，每張約 4–5 萬 tokens、1–2 分鐘。
+指令（從 Claude Code 呼叫）：`codex exec --skip-git-repo-check -s workspace-write -c features.image_generation=true --add-dir <OUT> - < prompt.md`（提示詞從 stdin 給；Codex CLI 0.174.0 的 `image_generation` 已預設開啟，`-c` 只是保險）。在 Codex 裡執行 skill 時直接用自己的生圖工具，第二意見改請 Claude，見 SKILL.md「各環境怎麼生圖、誰當第二意見」。多張可平行跑，每張約 4–5 萬 tokens、1–2 分鐘。
 
 開頭固定寫：`Use your image generation tool to create ONE portrait image (about 1024x1280), save the PNG to exactly: <OUT>/<name>.png`，接著寫場景，最後貼下面其中一段風格。
 
