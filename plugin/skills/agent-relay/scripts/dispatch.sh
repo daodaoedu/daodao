@@ -4,7 +4,9 @@
 # 輸出：<workdir>/log-<wp>-<agent>.txt（最後一行 exit <code>）；codex 另存最後訊息 <workdir>/last-<wp>-codex.txt
 set -u
 AGENT=$1; BRIEF=$2; W=$3; WP=$4
-PROMPT=$(cat "$BRIEF")
+PROMPT=$(cat "$BRIEF") || exit 2
+# 先轉成絕對路徑：後面會 cd "$W"，相對路徑的 LOG／-o 會變成 $W/$W/...
+W=$(cd "$W" && pwd) || exit 2
 LOG="$W/log-$WP-$AGENT.txt"
 : "${OMP_MODEL:=openrouter/meta/muse-ember-1.1:free}"
 : "${OPENCODE_MODEL:=opencode/muse-ember-1.1-free}"
@@ -25,8 +27,9 @@ case "$AGENT" in
   claude)
     claude -p ${CLAUDE_MODEL:+--model "$CLAUDE_MODEL"} --permission-mode acceptEdits \
       --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch${CLAUDE_EXTRA_TOOLS:+,$CLAUDE_EXTRA_TOOLS}" "$PROMPT" ;;
-  *) echo "unknown agent: $AGENT" >&2; exit 2 ;;
+  *) echo "unknown agent: $AGENT"; false ;;
 esac > "$LOG" 2>&1 </dev/null
 RC=$?
+case "$AGENT" in codex|omp|opencode|claude) ;; *) RC=2 ;; esac
 echo "exit $RC" >> "$LOG"
 exit $RC

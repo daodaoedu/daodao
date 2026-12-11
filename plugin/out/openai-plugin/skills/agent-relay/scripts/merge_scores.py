@@ -14,7 +14,7 @@ o = p.parse_args()
 
 def load(f):
     rows, dup = {}, set()
-    for r in csv.DictReader(open(f, encoding="utf-8")):
+    for r in csv.DictReader(open(f, encoding="utf-8-sig")):
         k = r[o.id]
         if k in rows:
             dup.add(k)
