@@ -17,6 +17,7 @@ canonical 在 `plugin/skills/`。這裡是完整複本，不是薄入口——`.
 | develop | ✅ | 完整 |
 | draft-prd | ✅ | 完整 |
 | format-commit | ✅ | 完整 |
+| infographic-design | ✅ | 完整 |
 | move-board-card | ✅ | 完整 |
 | notify-related-issue | ✅ | 完整 |
 | prevent-repeat-failures | ✅ | 完整 |

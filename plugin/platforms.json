@@ -288,6 +288,15 @@
       "optional": [
         "subagent"
       ]
+    },
+    "infographic-design": {
+      "requires": [],
+      "optional": [
+        "filesystem",
+        "bash",
+        "browser",
+        "subagent"
+      ]
     }
   }
 }

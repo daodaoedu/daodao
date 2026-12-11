@@ -25,6 +25,7 @@ Claude.ai 的 sandbox 有檔案系統也能跑指令，但那是一個空的暫�
 | check-product-status | ✅ | 降級：filesystem、bash |
 | collect-pr-feedback | ✅ | 降級：filesystem、bash |
 | draft-prd | ✅ | 降級：filesystem |
+| infographic-design | ✅ | 降級：filesystem、bash、browser、subagent |
 | notify-related-issue | ✅ | 完整 |
 | prevent-repeat-failures | ✅ | 降級：filesystem、bash、git、runtests、subagent、hooks |
 | report-bug | ✅ | 降級：filesystem |

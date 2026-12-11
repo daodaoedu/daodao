@@ -288,3 +288,7 @@ instructions 字數上限、ChatGPT Skills 的方案矩陣（OpenAI 兩份文件
 ## 調研協作入口
 
 - [agent-relay](skills/agent-relay/SKILL.md)：派 codex／omp／opencode／claude 分工調研與名單蒐集，含冒煙、交叉查核、雙評分分級；指揮者不限 Claude。需要本機 shell，不發到網頁版。
+
+## 設計入口
+
+- [infographic-design](skills/infographic-design/SKILL.md)：開發、文案、行銷用的資訊圖與重點插畫；套島島色票、字體與用詞禁區，只產圖不發布。
