@@ -124,11 +124,19 @@ def remote_check(repo, state, pr, repository):
     checks = data.get('statusCheckRollup')
     if not isinstance(checks, list) or not checks:
         fail('Remote checks must be nonempty')
+    def check_name(check): return check.get('name') or check.get('context')
+    def conclusion_of(check): return check.get('conclusion') or check.get('state')
+    def is_terminal(check): return check.get('status', 'COMPLETED') == 'COMPLETED'
+    # 同名檢查在同一 HEAD 已成功時，接受另一個 skipped 的同名執行（例：兩個 workflow 的 job 同名、其一依 repo 條件 skip）。
+    # 同名的另一筆失敗、未完成時，skipped 仍不接受，失敗那筆也照常擋下。
+    succeeded = {check_name(c) for c in checks if is_terminal(c) and conclusion_of(c) == 'SUCCESS'}
     for check in checks:
-        name = check.get('name') or check.get('context')
-        conclusion = check.get('conclusion') or check.get('state')
-        terminal = check.get('status', 'COMPLETED') == 'COMPLETED'
-        if not terminal or not (conclusion == 'SUCCESS' or (conclusion == 'SKIPPED' and name in state['allow_skipped'])):
+        name = check_name(check)
+        conclusion = conclusion_of(check)
+        terminal = is_terminal(check)
+        same_name_ok = all(is_terminal(c) and conclusion_of(c) in ('SUCCESS', 'SKIPPED') for c in checks if check_name(c) == name)
+        skipped_ok = conclusion == 'SKIPPED' and (name in state['allow_skipped'] or (name in succeeded and same_name_ok))
+        if not terminal or not (conclusion == 'SUCCESS' or skipped_ok):
             fail('Remote check not accepted: ' + str(name))
     return {'head': head, 'pr': pr, 'repository': repository, 'checks': checks, 'queried_at': time.time()}
 
