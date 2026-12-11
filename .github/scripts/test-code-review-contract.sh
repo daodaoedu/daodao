@@ -263,8 +263,27 @@ if grep -Eq '(^|[^`])opencode run|"\$_OC_BIN" run' "$SKILL_ALL" || grep -Fq '$_R
   SANDBOX_PROFILE="$SCRIPT_DIR/../../plugin/skills/review-change/references/opencode-sandbox.sb"
   [ -f "$SANDBOX_PROFILE" ] || fail "OpenCode sandbox profile is missing"
   grep -Fq '(deny process-exec*)' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny executing other programs"
-  grep -Fq '(deny file-read* (subpath (param "HOME")))' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny reading the home directory"
   grep -Fq '(deny file-write*)' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny writes by default"
+  grep -Fq '(deny network*)' "$SANDBOX_PROFILE" || fail "OpenCode sandbox must deny network by default"
+  # 文字檢查擋不住「後面再加一條寬鬆 allow」：只准 opencode 本體執行，不准整個 / 或 /Users 可讀寫
+  grep -Eq '\(allow process-exec\*? *\((subpath|regex|prefix)' "$SANDBOX_PROFILE" && fail "OpenCode sandbox allows executing more than the opencode binary"
+  grep -Eq '\(allow (file-read|file-write)\*? *\(subpath "/(Users|private|var|tmp)?"\)' "$SANDBOX_PROFILE" && fail "OpenCode sandbox re-allows a broad filesystem subtree"
+  # 行為檢查（macOS 才有 sandbox-exec；Linux CI 略過）：把允許執行的程式換成探測工具，實際驗證讀、寫、執行、網路被擋
+  if command -v sandbox-exec >/dev/null 2>&1; then
+    SBX_HOME_DIR=$(mktemp -d "$HOME/.oc-contract.XXXXXX"); SBX_TMP_DIR=$(mktemp -d /private/tmp/oc-contract.XXXXXX)
+    SBX_WORK=$(cd "$(mktemp -d)" && pwd -P)
+    echo canary > "$SBX_HOME_DIR/c"; echo canary > "$SBX_TMP_DIR/c"; echo ok > "$SBX_WORK/w"
+    sbx() { local bin=$1; shift; sandbox-exec -f "$SANDBOX_PROFILE" -D HOME="$HOME" -D OC_BIN="$bin" -D WORK_DIR="$SBX_WORK" "$bin" "$@" >/dev/null 2>&1; }
+    sbx /bin/cat "$SBX_HOME_DIR/c" && fail "OpenCode sandbox can read the home directory"
+    sbx /bin/cat "$SBX_TMP_DIR/c" && fail "OpenCode sandbox can read /private/tmp"
+    sbx /bin/cat "$SBX_WORK/w" || fail "OpenCode sandbox cannot read its own work dir"
+    sbx /usr/bin/touch "$SBX_TMP_DIR/new" && fail "OpenCode sandbox can write outside its work dir"
+    sbx /usr/bin/touch "$SBX_WORK/new" || fail "OpenCode sandbox cannot write its own work dir"
+    sandbox-exec -f "$SANDBOX_PROFILE" -D HOME="$HOME" -D OC_BIN=/bin/cat -D WORK_DIR="$SBX_WORK" /bin/ls / >/dev/null 2>&1 \
+      && fail "OpenCode sandbox can execute a program other than OC_BIN"
+    sbx /usr/bin/curl -s -m 5 http://example.com:80/ && fail "OpenCode sandbox allows non-443 network"
+    rm -rf "$SBX_HOME_DIR" "$SBX_TMP_DIR" "$SBX_WORK"
+  fi
   grep -Fq -- '> "$_OPENCODE_OUT.try"' "$SKILL_ALL" && grep -Fq '_OPENCODE_OUT="$_REVIEW_TMP_DIR/opencode.txt"' "$SKILL_ALL" \
     || fail "OpenCode reviewer output is not saved"
 fi

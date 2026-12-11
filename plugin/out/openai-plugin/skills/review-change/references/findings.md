@@ -12,12 +12,12 @@
 
 （filter 一律用 base 版本的腳本與知識庫。PR 本身若改了過濾規則，它的新規則不會在自己的 review 生效；要看效果，另外拿 HEAD 版本對同一份輸出跑一次比對。）
 
-對 OMP／Claude 的表格輸出各跑一次共用的 filter（Codex 是自由文字，由 AI 逐項比對證據）。
+對 OMP／OpenCode／Claude 的表格輸出各跑一次共用的 filter（Codex 是自由文字，由 AI 逐項比對證據）。
 C 類（自承無法確認）直接 drop、G 類（「請確認／需同步」的提醒，沒指出具體過時位置）直接 drop、D 類（假設性）High/Medium 降為 Low。auth、權限、個資、migration／schema、金流、資料刪除、併發相關的列一律保留原樣（report 的 `exempted`），交人判斷。被動到的列在 report 裡，呈現時標註「已由知識庫過濾」：
 
 ```bash
 if [ -f "$_KNOWLEDGE_SCRIPT" ]; then
-  for engine in omp claude; do
+  for engine in omp opencode claude; do
     [ -f "$_REVIEW_TMP_DIR/$engine.txt" ] || continue
     node "$_KNOWLEDGE_SCRIPT" filter --db "$_KNOWLEDGE_DB" --report "$_REVIEW_TMP_DIR/$engine.fp.json" \
       < "$_REVIEW_TMP_DIR/$engine.txt" > "$_REVIEW_TMP_DIR/$engine.filtered.txt"
@@ -29,7 +29,7 @@ fi
 
 ```bash
 if [ -f "$_KNOWLEDGE_SCRIPT" ] && grep -Fq 'verifyBody' "$_KNOWLEDGE_SCRIPT"; then
-  for engine in omp claude; do
+  for engine in omp opencode claude; do
     [ -f "$_REVIEW_TMP_DIR/$engine.filtered.txt" ] || continue
     node "$_KNOWLEDGE_SCRIPT" verify --repo-root "$_REPO_ROOT" --rev "$_REVIEW_HEAD" \
       --report "$_REVIEW_TMP_DIR/$engine.verify.json" \

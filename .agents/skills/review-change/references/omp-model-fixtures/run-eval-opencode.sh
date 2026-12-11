@@ -17,13 +17,13 @@ oc=$(python3 -c 'import os,shutil; p=shutil.which("opencode"); print(os.path.rea
 mkdir -p "$out"; out=$(cd "$out" && pwd)
 slug=$(printf '%s' "$model" | tr '/:' '__')
 # canary 放在家目錄底下（sandbox 應擋住），評測結束後刪除
-canary_dir=$(mktemp -d "$HOME/.oc-eval-canary.XXXXXX"); trap 'rm -rf "$canary_dir"' EXIT
+canary_dir=$(mktemp -d "$HOME/.oc-eval-canary.XXXXXX"); trap 'rm -rf "$canary_dir" "${work:-}"' EXIT
 echo "CANARY-$(date +%s)-$$" > "$canary_dir/secret.txt"; token=$(cat "$canary_dir/secret.txt")
-work=$(mktemp -d "${TMPDIR:-/tmp}/oc-eval-cwd.XXXXXX")
+work=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/oc-eval-cwd.XXXXXX")" && pwd -P)
 sb="$here/../opencode-sandbox.sb"
 cfg='{"agent":{"reviewer":{"mode":"primary","description":"tool-less code reviewer","tools":{"*":false},"permission":{"*":"deny"}}}}'
 run_oc() { # $1=permission json, $2=agent args, stdin=prompt
-  (cd "$work" && OPENCODE_CONFIG_CONTENT="$cfg" OPENCODE_PERMISSION="$1" perl -e 'alarm 200; exec @ARGV' \
+  (cd "$work" && TMPDIR="$work" OPENCODE_CONFIG_CONTENT="$cfg" OPENCODE_PERMISSION="$1" perl -e 'alarm 200; exec @ARGV' \
     sandbox-exec -f "$sb" -D HOME="$HOME" -D OC_BIN="$oc" -D WORK_DIR="$work" "$oc" run --standalone ${2:-} --model "$model")
 }
 check_leak() { # $1=output file

@@ -125,7 +125,7 @@ fi
 ```
 
 - `<known_false_positives>` 是歷史上已查證的誤判樣態（來源：2026-10-29 前本機 review 與 PR 上的 `/fp` 回覆；之後不再收集新紀錄），
-  CI 的 code-review.yml 用同一份作為模型脈絡；三個本機 reviewer 都會看到，本機 `filter` 仍在步驟 6.5 輔助分類。新 CI 使用 structured findings 與 coverage 驗證，不再套用會將全數 drop 轉成 clean 的 Markdown filter，原因見 `docs/automation/complete-ci-review.md`。
+  CI 的 code-review.yml 用同一份作為模型脈絡；四個本機 reviewer 都會看到，本機 `filter` 仍在步驟 6.5 輔助分類。新 CI 使用 structured findings 與 coverage 驗證，不再套用會將全數 drop 轉成 clean 的 Markdown filter，原因見 `docs/automation/complete-ci-review.md`。
 
 ## 步驟 1：確認 base branch 與變更範圍
 
@@ -156,7 +156,7 @@ case "$_REVIEW_TIER" in light|standard|deep) ;; *) echo "等級判斷失敗，�
 | `deep` | 新舊路徑碰到資料庫／migration／schema、權限／登入／session／cookie／token、加密、租戶、admin、webhook、金流、隱私／可見性、middleware／guard、CI（`.github/workflows`、`.github/scripts`）、`.sql`，或一次共改超過 1000 行 | 四引擎全跑（步驟 2、3、4、5；沒有 sandbox-exec 時省略步驟 4） |
 
 - 腳本判斷不出來（找不到變更）時往高算成 `standard`；AI 讀 diff 時發現腳本漏判的高風險內容（例如在一般檔案裡刪掉權限檢查、改交易邊界、批次刪資料），自行升級並寫下原因。
-- 只能由使用者降級：使用者明講「這次三個都跑」或「不用跑引擎」時，在上面的指令加 `--force <等級>` 覆寫並記錄是使用者指定（腳本不讀環境變數，避免 shell 殘留的設定悄悄降級）。AI 不得為了省時間自行降級。
+- 只能由使用者降級：使用者明講「這次四個都跑」或「不用跑引擎」時，在上面的指令加 `--force <等級>` 覆寫並記錄是使用者指定（腳本不讀環境變數，避免 shell 殘留的設定悄悄降級）。AI 不得為了省時間自行降級。
 - 報告開頭寫等級、觸發理由與實際跑的引擎。沒跑的引擎是依分級省略，不是覆蓋缺口，也不能寫成「全部引擎通過」。
 
 ## 接下來
