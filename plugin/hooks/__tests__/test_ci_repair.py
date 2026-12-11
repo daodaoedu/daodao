@@ -108,6 +108,23 @@ class EvidenceTests(unittest.TestCase):
         self.git('add', '.'); self.git('commit', '-qm', 'repair')
         checks = [{'name': 'EAS Build Check', 'status': 'COMPLETED', 'conclusion': 'SKIPPED'}]
         self.call('complete', '--pr', '1190', '--repository', 'example/repo', env=self.gh_env(checks))
+    def test_skipped_duplicate_of_succeeded_check_is_accepted(self):
+        # daodao 的 branch-base-check 與 branch-guard 兩個 workflow 同名「Branch flow rules」，前者在 monorepo 依設計 skip
+        self.ready(); self.git('add', '.'); self.git('commit', '-qm', 'repair')
+        twin = [{'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'SKIPPED'},
+                {'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}]
+        self.call('complete', '--pr', '1190', '--repository', 'example/repo', env=self.gh_env(twin))
+    def test_skipped_without_succeeded_twin_still_rejected(self):
+        self.ready(); self.git('add', '.'); self.git('commit', '-qm', 'repair')
+        for checks in [
+            [{'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'SKIPPED'},
+             {'name': 'other', 'status': 'COMPLETED', 'conclusion': 'SUCCESS'}],
+            [{'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'SKIPPED'},
+             {'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'FAILURE'}],
+            [{'name': 'Branch flow rules', 'status': 'COMPLETED', 'conclusion': 'SKIPPED'},
+             {'name': 'Branch flow rules', 'status': 'IN_PROGRESS', 'conclusion': ''}],
+        ]:
+            self.call('complete', '--pr', '1190', '--repository', 'example/repo', env=self.gh_env(checks), code=2)
     def test_real_linked_worktree_isolation(self):
         self.start()
         linked = self.repo / '.git/linked'
