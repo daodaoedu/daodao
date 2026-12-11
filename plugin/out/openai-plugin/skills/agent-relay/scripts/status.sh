@@ -7,6 +7,8 @@ for f in "$W"/log-*.txt; do [ -e "$f" ] || continue
   printf "%-40s %s (%s lines)\n" "$(basename "$f")" "$s" "$(wc -l <"$f" | tr -d ' ')"
 done
 echo "## outputs"
-ls -la "$W" | grep -E "w[0-9]+-.*\.(md|csv)$" | awk '{print $5"\t"$9}'
-echo "## 自評缺漏（產出檔沒有『## 自評』）"
-for f in "$W"/w*-*.md; do [ -e "$f" ] || continue; grep -q "## 自評" "$f" || echo "$(basename "$f")"; done
+# 產出＝工作目錄第一層的 .md／.csv，扣掉流程檔（plan、progress、common-rules、brief-*、verify 任務以外的 log）
+is_output() { case "$(basename "$1")" in plan.md|progress.md|common-rules.md|brief-*|log-*|last-*) return 1;; *.md|*.csv) return 0;; *) return 1;; esac; }
+for f in "$W"/*; do [ -f "$f" ] && is_output "$f" && printf "%s\t%s\n" "$(wc -c <"$f" | tr -d ' ')" "$(basename "$f")"; done
+echo "## 自評缺漏（.md 產出沒有『## 自評』）"
+for f in "$W"/*.md; do [ -f "$f" ] && is_output "$f" || continue; grep -q "## 自評" "$f" || basename "$f"; done
