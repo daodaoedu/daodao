@@ -22,6 +22,7 @@ OpenAI 有 Claude plugin 轉投的官方路徑（platform.openai.com/plugins）�
 
 | Skill | 收錄 | 備註 |
 |---|---|---|
+| agent-relay | ✅ | 完整 |
 | article-writer | ✅ | 完整 |
 | blog-publisher | ✅ | 完整 |
 | break-down-plan | ✅ | 完整 |
@@ -31,6 +32,7 @@ OpenAI 有 Claude plugin 轉投的官方路徑（platform.openai.com/plugins）�
 | develop | ✅ | 降級：browser、hooks |
 | draft-prd | ✅ | 完整 |
 | format-commit | ✅ | 完整 |
+| infographic-design | ✅ | 降級：browser |
 | move-board-card | ✅ | 完整 |
 | notify-related-issue | ✅ | 完整 |
 | prevent-repeat-failures | ✅ | 降級：hooks |
