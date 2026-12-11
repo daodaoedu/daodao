@@ -279,6 +279,24 @@
         "browser",
         "db"
       ]
+    },
+    "agent-relay": {
+      "requires": [
+        "bash",
+        "filesystem"
+      ],
+      "optional": [
+        "subagent"
+      ]
+    },
+    "infographic-design": {
+      "requires": [],
+      "optional": [
+        "filesystem",
+        "bash",
+        "browser",
+        "subagent"
+      ]
     }
   }
 }

@@ -1,6 +1,6 @@
 # daodao plugin
 
-島島阿學的開發流程打包成一個可安裝的 plugin：19 個 skill、PR 證據閘門 hooks、Issue／PR 模板。
+島島阿學的開發流程打包成一個可安裝的 plugin：20 個 skill、PR 證據閘門 hooks、Issue／PR 模板。
 支援 Claude Code、Codex、ChatGPT、Claude.ai 四個平台。
 
 ## 單一真相源
@@ -113,7 +113,7 @@ codex plugin add daodao@daodao
 
 - Codex 的 marketplace 只接受本機路徑或 git，不吃 `marketplace.json` 網址，所以不能用 Claude Code 那個 Pages 網址
 - marketplace 名稱跟 Claude Code 一致叫 `daodao`（取自 `.agents/plugins/marketplace.json`）。2026-10-31 前裝過舊名 `daodao-local` 的人，先 `codex plugin marketplace remove daodao-local` 再重加
-- 這樣裝的只有 19 個 skill，不含 hooks；閘門只在 repo 裡開 Codex 時才有
+- 這樣裝的只有 20 個 skill，不含 hooks；閘門只在 repo 裡開 Codex 時才有
 
 ### ChatGPT
 
@@ -246,7 +246,7 @@ Claude.ai 少掉的 8 個是 `develop`、`review-change`、`check-commit`、`ver
 
 分工原則：**開發、驗收、commit 一律在 repo 裡用 Claude Code 或 Codex**；網頁版只當需求入口
 （寫 PRD、開卡、回報 bug、看 PR）。在 repo 裡開的 Codex 補上瀏覽器與 Drive 後，跟 Claude Code
-的 19 個 skill 已經沒有能力落差。
+的 20 個 skill 已經沒有能力落差。
 
 ## 平台事實（2026-09-21 查證）
 
@@ -284,3 +284,11 @@ instructions 字數上限、ChatGPT Skills 的方案矩陣（OpenAI 兩份文件
 - [blog-publisher](skills/blog-publisher/SKILL.md)：共用 validator 預檢；發布需 #536 受控 runner 與有效授權。
 
 [共用編輯契約](docs/blog-editorial-contract.md) 與 [四份模板](templates/blog/article-brief.md) 隨 standalone 包出貨。有 skill 檔案及 build/check 成功，只證明套件產物完整；不等於客戶端已載入或線上發布可用。
+
+## 調研協作入口
+
+- [agent-relay](skills/agent-relay/SKILL.md)：派 codex／omp／opencode／claude 分工調研與名單蒐集，含冒煙、交叉查核、雙評分分級；指揮者不限 Claude。需要本機 shell，不發到網頁版。
+
+## 設計入口
+
+- [infographic-design](skills/infographic-design/SKILL.md)：開發、文案、行銷用的資訊圖與重點插畫；套島島色票、字體與用詞禁區，只產圖不發布。
