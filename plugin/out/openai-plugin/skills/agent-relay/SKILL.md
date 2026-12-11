@@ -79,5 +79,6 @@ bash scripts/smoke.sh "$W" codex omp opencode
 - **worker 有工具權限**：dispatch.sh 讓 worker 能上網、讀寫檔、跑指令（調研要用）。只在 `$W` 裡跑，`$W` 不可放憑證或私密資料。opencode 的免費模型曾在權限全拒的設定下仍讀檔、執行 shell（見 review-change 的 `references/engines.md` 步驟 4），所以 opencode 只派純調研工作，不派要碰 repo 或家目錄的工作；有疑慮就改派 codex（`workspace-write` sandbox）。
 
 - worker 不對外發訊息、不填表、不註冊、不登入。
+- **MCP 也算工具**：worker 會沿用使用者裝好的 MCP（可能含寫入文件、寄信、查正式 DB）。claude worker 預設不放行 MCP，要用時以 `CLAUDE_EXTRA_TOOLS` 逐一列出唯讀工具；omp／opencode 無法逐一限制，派工前確認該機器的 MCP 設定沒有寫入型或正式資料的工具，否則改派 codex 或 claude。
 - 名單只收公開職業／公司資訊，不收私人電話、私人信箱、身分證號。
 - 派工前檔案若含使用者私密資料，不要放進 brief。

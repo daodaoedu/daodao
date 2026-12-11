@@ -7,13 +7,16 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "merge_scores.py"
 
 
-def run(a_rows, b_rows):
+def run(a_rows, b_rows, check=True):
     d = Path(tempfile.mkdtemp())
     for name, rows in (("a.csv", a_rows), ("b.csv", b_rows)):
         with open(d / name, "w", newline="", encoding="utf-8") as f:
             w = csv.writer(f); w.writerow(["id", "s_x", "s_y", "total"]); w.writerows(rows)
-    subprocess.run([sys.executable, str(SCRIPT), str(d / "a.csv"), str(d / "b.csv"), str(d / "o.csv"), "--id", "id"],
-                   check=True, capture_output=True)
+    r = subprocess.run([sys.executable, str(SCRIPT), str(d / "a.csv"), str(d / "b.csv"), str(d / "o.csv"), "--id", "id"],
+                       capture_output=True, text=True)
+    if not check:
+        return r
+    r.check_returncode()
     return {r["id"]: r for r in csv.DictReader(open(d / "o.csv", encoding="utf-8"))}
 
 
@@ -42,6 +45,20 @@ class MergeScores(unittest.TestCase):
     def test_scored_by_only_one_side_needs_review(self):
         out = run([["a", 40, 40, 80], ["b", 40, 40, 80]], [["a", 40, 40, 80]])
         self.assertEqual(out["b"]["needs_review"], "True")
+
+    def test_blank_item_counts_as_no_evidence_and_needs_review(self):
+        out = run([["a", 40, "", 80]], [["a", 40, 40, 80]])
+        self.assertEqual(out["a"]["needs_review"], "True")
+        self.assertIn("s_y", out["a"]["zero_items"])
+
+    def test_total_not_matching_items_needs_review(self):
+        out = run([["a", 10, 10, 90]], [["a", 45, 45, 90]])
+        self.assertEqual(out["a"]["needs_review"], "True")
+
+    def test_duplicate_id_in_one_file_is_rejected(self):
+        r = run([["a", 40, 40, 80], ["a", 10, 10, 20]], [["a", 40, 40, 80]], check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("a", r.stderr)
 
 
 if __name__ == "__main__":

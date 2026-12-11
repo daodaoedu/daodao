@@ -10,6 +10,9 @@ LOG="$W/log-$WP-$AGENT.txt"
 : "${OPENCODE_MODEL:=opencode/muse-ember-1.1-free}"
 : "${CODEX_MODEL:=}"
 : "${CLAUDE_MODEL:=}"
+# claude worker 預設不放行任何 MCP（使用者可能裝了會寫入或查正式 DB 的 MCP）；
+# 調研要用的唯讀工具逐一列出，例：CLAUDE_EXTRA_TOOLS="mcp__groundlane__web_search,mcp__groundlane__web_fetch"
+: "${CLAUDE_EXTRA_TOOLS:=}"
 cd "$W" || exit 2
 case "$AGENT" in
   codex)
@@ -21,7 +24,7 @@ case "$AGENT" in
     opencode run -m "$OPENCODE_MODEL" "$PROMPT" ;;
   claude)
     claude -p ${CLAUDE_MODEL:+--model "$CLAUDE_MODEL"} --permission-mode acceptEdits \
-      --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch,mcp__*" "$PROMPT" ;;
+      --allowedTools "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch${CLAUDE_EXTRA_TOOLS:+,$CLAUDE_EXTRA_TOOLS}" "$PROMPT" ;;
   *) echo "unknown agent: $AGENT" >&2; exit 2 ;;
 esac > "$LOG" 2>&1 </dev/null
 RC=$?
