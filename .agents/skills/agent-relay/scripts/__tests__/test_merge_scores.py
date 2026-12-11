@@ -7,10 +7,10 @@ from pathlib import Path
 SCRIPT = Path(__file__).resolve().parents[1] / "merge_scores.py"
 
 
-def run(a_rows, b_rows, check=True):
+def run(a_rows, b_rows, check=True, a_encoding="utf-8"):
     d = Path(tempfile.mkdtemp())
-    for name, rows in (("a.csv", a_rows), ("b.csv", b_rows)):
-        with open(d / name, "w", newline="", encoding="utf-8") as f:
+    for name, rows, enc in (("a.csv", a_rows, a_encoding), ("b.csv", b_rows, "utf-8")):
+        with open(d / name, "w", newline="", encoding=enc) as f:
             w = csv.writer(f); w.writerow(["id", "s_x", "s_y", "total"]); w.writerows(rows)
     r = subprocess.run([sys.executable, str(SCRIPT), str(d / "a.csv"), str(d / "b.csv"), str(d / "o.csv"), "--id", "id"],
                        capture_output=True, text=True)
@@ -59,6 +59,11 @@ class MergeScores(unittest.TestCase):
         r = run([["a", 40, 40, 80], ["a", 10, 10, 20]], [["a", 40, 40, 80]], check=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("a", r.stderr)
+
+    def test_csv_with_utf8_bom_is_merged(self):
+        # Excel 與部分 agent 會寫出帶 BOM 的 CSV，第一欄名稱不能因此變成 "\ufeffid"
+        out = run([["a", 40, 40, 80]], [["a", 40, 40, 80]], a_encoding="utf-8-sig")
+        self.assertEqual(out["a"]["tier"], "A")
 
 
 if __name__ == "__main__":
