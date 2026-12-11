@@ -40,3 +40,6 @@ LOGO
 # Python bytecode（scripts/ 與 hooks/ 都會產生）
 __pycache__/
 *.pyc
+
+# agent-relay 調研工作目錄
+.research/
