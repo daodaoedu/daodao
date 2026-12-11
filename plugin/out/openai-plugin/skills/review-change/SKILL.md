@@ -10,7 +10,7 @@ description: 由 AI 查核 branch 變更，依變更風險決定跑幾個 review
 
 本階段必做[全流程防錯與復盤](../../docs/ai-human-review-workflow.md#全流程防錯與復盤)：開始時查相關風險與前階段未解項，交接時附實際檢查、證據與短復盤；依本 skill 權限處理，不新增產品 AC。
 
-用 **OpenAI Codex CLI**、**OMP**、**Claude Sonnet 5.5** 對當前 branch 做獨立 review；要跑幾個引擎依步驟 1.5 的風險分級決定（deep 才三引擎全跑）。OMP（OpenRouter）reviewer 強制使用免費模型，有 fallback 鏈。OpenCode 已移除：權限全拒時仍會讀檔、執行 shell 指令（原因與加回條件見 [engines.md](references/engines.md) 步驟 4）。
+用 **OpenAI Codex CLI**、**OMP**、**OpenCode**、**Claude Sonnet 5.5** 對當前 branch 做獨立 review；要跑幾個引擎依步驟 1.5 的風險分級決定（deep 才全部引擎都跑）。OMP（OpenRouter）與 OpenCode（Zen）reviewer 強制使用免費模型，各有 fallback 鏈。OpenCode 2026-12-11 起在 macOS `sandbox-exec` 隔離下執行，不靠它自己的權限設定（見 [engines.md](references/engines.md) 步驟 4）。
 
 ## 執行原則與跨客戶端使用
 
@@ -156,11 +156,11 @@ case "$_REVIEW_TIER" in light|standard|deep) ;; *) echo "等級判斷失敗，�
 |---|---|---|
 | `light` | 只動文件、文案（`*.md`、`docs/`、`locales/`、`i18n/` 底下的非程式檔）或圖片；`SKILL.md`、`AGENTS.md`、`CLAUDE.md`、`REVIEW.md` 與 `plugin/skills/`、`.claude/` 等 agent 指令不算文件 | 不跑外部引擎：目前的 AI 自己讀完整 diff，對照意圖與 REVIEW.md 查一次，再跑目標 repo 既有的 lint／測試 |
 | `standard` | 其他一般程式或設定 | 只跑 Codex（步驟 2）：唯一能讀整個 repo、看得到 diff 外呼叫端的引擎，以 ChatGPT 登入計費、不按次另收。整條鏈失敗時改跑 Claude（步驟 5），並由 AI 用 `git grep` 補查跨檔契約 |
-| `deep` | 新舊路徑碰到資料庫／migration／schema、權限／登入／session／cookie／token、加密、租戶、admin、webhook、金流、隱私／可見性、middleware／guard、CI（`.github/workflows`、`.github/scripts`）、`.sql`，或一次共改超過 1000 行 | 三引擎全跑（步驟 2、3、5） |
+| `deep` | 新舊路徑碰到資料庫／migration／schema、權限／登入／session／cookie／token、加密、租戶、admin、webhook、金流、隱私／可見性、middleware／guard、CI（`.github/workflows`、`.github/scripts`）、`.sql`，或一次共改超過 1000 行 | 四引擎全跑（步驟 2、3、4、5；沒有 sandbox-exec 時省略步驟 4） |
 
 - 腳本判斷不出來（找不到變更）時往高算成 `standard`；AI 讀 diff 時發現腳本漏判的高風險內容（例如在一般檔案裡刪掉權限檢查、改交易邊界、批次刪資料），自行升級並寫下原因。
 - 只能由使用者降級：使用者明講「這次三個都跑」或「不用跑引擎」時，在上面的指令加 `--force <等級>` 覆寫並記錄是使用者指定（腳本不讀環境變數，避免 shell 殘留的設定悄悄降級）。AI 不得為了省時間自行降級。
-- 報告開頭寫等級、觸發理由與實際跑的引擎。沒跑的引擎是依分級省略，不是覆蓋缺口，也不能寫成「三引擎通過」。
+- 報告開頭寫等級、觸發理由與實際跑的引擎。沒跑的引擎是依分級省略，不是覆蓋缺口，也不能寫成「全部引擎通過」。
 
 ## 接下來
 

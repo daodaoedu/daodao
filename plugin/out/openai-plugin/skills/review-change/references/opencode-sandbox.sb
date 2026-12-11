@@ -1,0 +1,21 @@
+; OpenCode reviewer 的 macOS sandbox-exec 設定（engines.md 步驟 4）。
+; 不靠 OpenCode 自己的權限設定：只允許執行 opencode 本體，家目錄只開放 opencode 自己的設定／資料，
+; 寫入只限 opencode 資料目錄與本次空白工作目錄。參數由 -D 傳入：HOME、OC_BIN、WORK_DIR。
+(version 1)
+(allow default)
+(deny process-exec*)
+(allow process-exec* (literal (param "OC_BIN")))
+(deny file-read* (subpath (param "HOME")))
+(allow file-read*
+  (subpath (string-append (param "HOME") "/.config/opencode"))
+  (subpath (string-append (param "HOME") "/.local/share/opencode"))
+  (subpath (string-append (param "HOME") "/.local/state/opencode"))
+  (subpath (string-append (param "HOME") "/.cache/opencode")))
+(deny file-write*)
+(allow file-write*
+  (subpath (string-append (param "HOME") "/.local/share/opencode"))
+  (subpath (string-append (param "HOME") "/.local/state/opencode"))
+  (subpath (string-append (param "HOME") "/.cache/opencode"))
+  (subpath (param "WORK_DIR"))
+  (subpath "/private/var/folders")
+  (subpath "/dev"))
