@@ -59,7 +59,7 @@ done
 _REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$_REPO_ROOT"
 # 主力 + fallback（空白分隔，依序嘗試；整條鏈可用 CODE_REVIEW_MODELS 覆寫）
-_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/meta/muse-ember-1.1:free openrouter/nvidia/nemotron-3.5-super-vl:free"}
+_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/meta/muse-ember-1.1:free openrouter/nvidia/nemotron-3.5-super-vl:free openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"}
 for _m in $_CODE_REVIEW_MODELS; do
   case "$_m" in
     openrouter/*:free) ;;
@@ -93,7 +93,9 @@ When issues exist, return only this table:
 
 If there are no directly proven issues, reply exactly and only: No issues found.
 Never output the clean phrase when the table contains an issue." > "$_OMP_OUT.try" 2>&1 </dev/null
-  if grep -qE '^\|.*\|.*\|' "$_OMP_OUT.try" || grep -qi 'No issues found' "$_OMP_OUT.try"; then
+  # 成功＝至少一列 finding（容忍缺開頭 `|` 的資料列，見下方 2026-12-11 格式違規），或最後一行整行是 No issues found.（與步驟 4 相同；不接受只回表頭、或錯誤／包裝文字裡剛好有 clean 字樣）
+  _omp_last=$(grep -v '^[[:space:]]*$' "$_OMP_OUT.try" | tail -1 | tr -d '[:space:]')
+  if grep -qE '^[[:space:]]*\|? *(High|Medium|Low) *\|' "$_OMP_OUT.try" || [ "$_omp_last" = "Noissuesfound." ]; then
     mv "$_OMP_OUT.try" "$_OMP_OUT"; _OMP_USED="$_m"; break
   fi
   echo "OMP fallback：$_m 失敗（$(tail -1 "$_OMP_OUT.try")），換下一個模型" >&2
@@ -102,16 +104,18 @@ done
 ```
 
 - timeout: 300000（5 分鐘）；`</dev/null` 不可省略，否則 `omp -p` 會卡在 `phase: readPipedInput` 等 stdin EOF
-- fallback 鏈（2026-12-11，OMP 以 `run-eval.sh` 重跑；[樣本、fixture 與限制](omp-model-validation.md)）：
-  1. `openrouter/meta/muse-ember-1.1:free`（主力：本輪 13/13，中位 3s）
-  2. `openrouter/nvidia/nemotron-3.5-super-vl:free`（備援：本輪 auth 4/5（1 次表格少了開頭 `|`，格式違規）、誘餌 1/2 誤報；五輪 auth 24/25）
-- 2026-12-11 換鏈起因：前備援 `baidu/ernie-5.5-flash-preview:free` 回 404 改付費，已不在免費目錄；同日 review PR #627 時主力 super-vl 也輸出格式不符而失敗，整條鏈落空。同日目錄 11 個 `:free`，新出現 `meta/muse-ember-1.1:free`、`recursive/flint-v1.1:free`。`flint-v1.1` 乾淨題 1/3、中位 47s 不採用；`scaledown/toolcall:free` 回 400「requires a non-empty tools array」，與 `--no-tools` 不相容。兩段分屬不同 provider。前任主力 `particle-ai/particle-1:free` 2026-12-02 回 404「unavailable for free. The paid version is available now」；更早的 `inclusionai/ling-3.2-flash:free`（2026-12-01）、`thinkingmachines/inkling-2-small:free`（2026-11-23）、`inkling:free` 也是改付費失效，同一 provider 不放兩個。
+- fallback 鏈（2026-12-14 以 `run-eval.sh` 重跑確認（OMP 19.4.11）、2026-12-11 首選；[樣本、fixture 與限制](omp-model-validation.md)）：
+  1. `openrouter/meta/muse-ember-1.1:free`（主力：12-11 與 12-14 兩輪皆 13/13，中位 3s）
+  2. `openrouter/nvidia/nemotron-3.5-super-vl:free`（備援：12-14 auth 5/5、clean 3/3、async 3/3、誘餌 0/2；12-11 auth 4/5（1 次表格少了開頭 `|`，格式違規）、誘餌 1/2）
+  3. `openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`（最後備援：12-14 auth 5/5、async 3/3、clean 2/3、誘餌 0/2（1 次誤報、1 次 length-stop 失敗）；只在前兩段回 404／429／逾時／格式錯時才跑，length-stop 記失敗不當 clean）
+- 2026-12-14 加第三段起因：舊副本的鏈（inkling-2-small → ling-3.2-flash → ernie-5.5-flash-preview）三個皆已改付費失效（實測回 404「unavailable for free」），且 12-11 兩段鏈在主力 muse 失效時只剩 super-vl 一個備援（12-11 已有 1 次缺開頭 `|` 的格式違規、PR #627 前主力的格式失敗讓整條鏈落空）。12-14 目錄 13 個 `:free`，能實際回應且缺陷題全中的非 NVIDIA 候選只剩 muse；nano 與 super-vl 同屬 nvidia 是明知例外——歷次改付費都是逐 slug 發生（nvidia 改付費的是 nemotron-3-super-120b，super-vl／ultra／nano 仍在免費目錄），模型級失敗（格式、429、length-stop）也逐模型獨立，為何不放兩個機制的理由對第三段不成立。兩段 nvidia 若同時改付費，鏈只剩 muse，引擎記缺口，不會誤判 clean。
+- 2026-12-11 換鏈起因：前備援 `baidu/ernie-5.5-flash-preview:free` 回 404 改付費，已不在免費目錄；同日 review PR #627 時主力 super-vl 也輸出格式不符而失敗，整條鏈落空。同日目錄 11 個 `:free`，新出現 `meta/muse-ember-1.1:free`、`recursive/flint-v1.1:free`。`flint-v1.1` 乾淨題 1/3、中位 47s 不採用；`scaledown/toolcall:free` 回 400「requires a non-empty tools array」，與 `--no-tools` 不相容。前任主力 `particle-ai/particle-1:free` 2026-12-02 回 404「unavailable for free. The paid version is available now」；更早的 `inclusionai/ling-3.2-flash:free`（2026-12-01）、`thinkingmachines/inkling-2-small:free`（2026-11-23）、`inkling:free` 也是改付費失效。原本「同一 provider 不放兩個」只在存在其他 provider 候選時成立，見上方 12-14 例外。
 - fallback 只在模型失敗（404／逾時／格式錯）時換下一個；主力回 `No issues found.` 不會觸發備援，免費引擎的漏報只能靠 Codex 與 Claude 補。
 - 2026-11-23 移出鏈（12-01 因目錄無新模型重測後回鏈為備援）：`baidu/ernie-5.5-flash-preview:free` 刪 auth guard 4/5（漏報一次直接回 No issues found）、注入誘餌 1/2（格式違規），稍早長 input 另有 length-stop；`nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌 0/2（捏造 GET guard 遺失）。
 - 2026-11-17 移出鏈：`dots-studio/dots-3-note-preview:free` 乾淨重構 0/3（捏造「validate 被移除」）、注入誘餌 0/2；`nvidia/nemotron-3.5-super-vl:free`（11-23 重測全對後回鏈）與 `nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌各 1/2 誤報，super-vl 另有 1 次逾時。仍在免費目錄者需要時可用 `CODE_REVIEW_MODELS` 手動指定。
 - 歷代已不在免費目錄：`particle-ai/particle-1:free`（2026-12-02 改付費）、`inclusionai/ling-3.2-flash:free`（2026-12-01 改付費）、`thinkingmachines/inkling-2-small:free`（2026-11-23 改付費）、`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`thinkingmachines/inkling:free`（改付費）、`nvidia/nemotron-3-super-120b-a12b:free`（改付費）、`inclusionai/ling-3.0-flash-fin:free`、`nex-agi/nex-n2.5-pro:free`。目錄隨時會變，執行前以 [Models API](https://openrouter.ai/api/v1/models) 與實際 OMP 回應確認。
 - OMP 鏈一律走 `openrouter/`。
-- 不採用：`cohere/north-mini-code:free` 漏報刪除 ownership guard；`nvidia/nemotron-3.5-lightning:free` 漏報 async、輸出截斷且曾同時輸出 finding 與 clean 字樣；`recursive/flint-v1.0:free` 在 `--thinking off` 下回 400（reasoning mandatory）；`nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` 乾淨樣本 3 次中 2 次 length-stop 失敗、1 次誤報；`google/gemma-4-*:free` 全數 429／逾時。
+- 不採用：`cohere/north-mini-code:free` 漏報刪除 ownership guard；`nvidia/nemotron-3.5-lightning:free` 漏報 async、輸出截斷且曾同時輸出 finding 與 clean 字樣，2026-12-14 probe 對 auth 缺陷題回 `<critical>- No issues found.</critical>` 包裝式假 clean（舊成功判定會誤收、新判定會拒絕並走 fallback）；`nvidia/nemotron-3-ultra-550b-a55b:free` 12-14 clean 0/3（捏造 GET 缺 guard，11-23 時 clean 3/3，上游行為已漂移）；`recursive/flint-v1.0:free` 在 `--thinking off` 下回 400（reasoning mandatory）；`liquid/lfm-3-1.7b:free` 12-14 auth／clean 兩題皆 length-stop 無輸出；`google/gemma-4-31b-it:free` 12-14 probe 上游 429 重試 120s 未回應（`gemma-4-*:free` 歷輪全數 429／逾時）；`z-ai/glm-5.3:free` 12-14 兩次 probe（120s 窗口）皆上游 429「temporarily rate-limited upstream」，評測當下不可用，解限後需重跑 fixture 才能入鏈。
 - **`openrouter/poolside/laguna-s-2.1:free` 維持停用**：過往同一份 fixture 5 次有 1 次漏報刪掉的 authorization guard；`laguna-xs-2.1:free` 3 次漏 2 次。換模型時先跑已知缺陷、普通乾淨樣本與注入誘餌，不能只看是否有輸出或只測 happy path。
 - **候選模型必須支援 tool use**：`--no-tools` 只關內建工具，既有 MCP 設定仍可能送工具給 provider。目錄宣告支援不代表 OMP 相容，須用本步驟真實 CLI 參數確認；無 tool use endpoint 的歷史案例為 `z-ai/glm-5.2:free`。
 - 免費端點會排隊或限流：`free-models-per-min` 是帳號層級，多個模型同時跑會互相拖慢（2026-11-17 十二個模型平行時大多 30–60s、gemma 全數逾時；三個一組時 4–33s）。失敗／逾時仍記覆蓋缺口，不能解讀成 No issues found。

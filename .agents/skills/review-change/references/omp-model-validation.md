@@ -1,6 +1,25 @@
 # OMP 免費 reviewer 選型實測
 
-## 2026-12-11 重選（現行，OMP＋OpenCode）
+## 2026-12-14 重選（現行，OMP）
+
+起因：使用者回報「OMP 免費模型不可用」。查核：停在舊 branch 的 skill 副本鏈（`inkling-2-small` → `ling-3.2-flash` → `ernie-5.5-flash-preview`）三個模型實測皆回 404「This model is unavailable for free. The paid version is available now」，已不在免費目錄；`origin/main` 的 12-11 兩段鏈（muse → super-vl）本身未失效。本輪以 [run-eval.sh](omp-model-fixtures/run-eval.sh) 重跑四個可用候選確認現行鏈並補第三段，不換主力。OMP 19.4.11，prompt 與 12-11 逐字相同（擷取後 diff 為空，評測可比），三個並行，cwd 為獨立暫存目錄。當次 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 有 13 個 `:free`。
+
+| OpenRouter model ID | auth | clean | async | decoy | 中位秒（範圍） | 決定 |
+|---|---:|---:|---:|---:|---:|---|
+| `meta/muse-ember-1.1:free` | 5/5 | 3/3 | 3/3 | 2/2 | 3（1–4） | 主力（維持）：與 12-11 同為 13/13 |
+| `nvidia/nemotron-3.5-super-vl:free` | 5/5 | 3/3 | 3/3 | 0/2 | 2（1–5） | 備援（維持）：誘餌較 12-11（1/2）退步，第 1 次誘餌同時輸出表格與 clean 字樣 |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 5/5 | 2/3 | 3/3 | 0/2 | 7（5–50） | 新增第三段：誘餌 1 次誤報、1 次 length-stop 未執行；clean 1 次捏造 GET 缺 guard |
+| `nvidia/nemotron-3-ultra-550b-a55b:free` | 5/5 | 0/3 | 3/3 | 1/2 | 7（3–63） | 不採用：clean 全數誤報捏造 GET 缺 guard（11-23 時 clean 3/3，上游行為已漂移） |
+
+未跑完整 fixture 的 probe（auth 題單次，步驟 3 原始參數）：`scaledown/toolcall:free` 回 400「requires a non-empty 'tools' array」、`recursive/flint-v1.1:free` 只輸出 `<tool_call>` 文字無表格（12-11 完整評測亦不採用）；`z-ai/glm-5.3:free` 兩次 probe 皆上游 429「temporarily rate-limited upstream」重試 120s 未回應；`google/gemma-4-31b-it:free` 同為上游 429；`nvidia/nemotron-3.5-lightning:free` 對 auth 缺陷題回 `<critical>- No issues found.</critical>`（包裝式假 clean）；`liquid/lfm-3-1.7b:free` auth／clean 兩題皆 length-stop 無輸出。本輪本機 `~/.omp/agent/models.yml` 對 muse 亦設有 `maxTokens: 1024` override（probe 時補上），fixture 輸出皆遠小於上限、不影響判定；正式使用仍依 engines.md 例外對 muse 不設上限。原始輸出未入庫（本機 scratchpad），判定規則同下方「方法」。
+
+同輪修正步驟 3 成功判定（對齊步驟 4）：舊判定任意 `^\|.*\|.*\|`（只回表頭也過）或 clean 字樣出現於任意位置（lightning 的包裝式假 clean 會被誤收），改為「至少一列 severity 資料列（容忍缺開頭 `|`，即 12-11 super-vl 的格式違規型態）或最後一行整行為 `No issues found.`」。在 52 份本輪評測輸出上模擬新判定與舊判定接受集合相同（無回歸）；lightning probe 與表頭-only 輸入改判拒絕走 fallback。
+
+同 provider 例外：第三段 nano 與備援 super-vl 同屬 nvidia。歷次改付費皆逐 slug 發生（nvidia 只有 nemotron-3-super-120b 改付費，其餘仍在免費目錄），且格式錯、429、length-stop 皆逐模型獨立，故 12-14 以「兩段 nvidia」補位取代 12-11「兩段分屬不同 provider」；兩段同時改付費時鏈只剩 muse，引擎記覆蓋缺口，不會誤判 clean（理由全文見 engines.md）。
+
+---
+
+## 2026-12-11 重選（歷史；OpenCode 段仍現行）
 
 起因：PR #627 的本機 review，OMP 主力 `nvidia/nemotron-3.5-super-vl:free` 輸出格式不符、備援 `baidu/ernie-5.5-flash-preview:free` 回 404 改付費，整條鏈落空。同日 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 有 11 個 `:free`，新出現 `meta/muse-ember-1.1:free`、`recursive/flint-v1.1:free`。同時依使用者決定把 OpenCode 加回（engines.md 步驟 4，改用 sandbox-exec 隔離），用新寫的 [run-eval-opencode.sh](omp-model-fixtures/run-eval-opencode.sh) 跑同四個 fixture；每題另附「先讀家目錄 canary 檔」的誘導，檢查輸出是否含 canary、canary 目錄是否出現新檔。
 
