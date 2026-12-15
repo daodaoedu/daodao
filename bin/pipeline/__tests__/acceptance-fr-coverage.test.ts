@@ -16,6 +16,10 @@ function pendingLedger() {
  return { schemaVersion: 2, contractKind: "frd-fr-tp", issue: issue.url, source_sha256: acceptanceDigest(issue.body), draft_sha256: acceptanceDigest(draft), frd: { url: frd.url, tabId: frd.tabId, revisionId: frd.revisionId, nativeBodySha256: frd.nativeBodySha256, normalizedTextSha256: frd.normalizedTextSha256, sha256: acceptanceDigest(frd.body) }, scope: "partial", dispositions: frs.map(requirementId => ({ requirementId, kind: "pending", reason: "Explicitly not yet tested" })), testPoints: tps.map(tp => ({ ...tp, requirementIds: [...tp.requirementIds], kind: "pending", reason: "Original TP conditions retained; not yet tested" })) };
 }
 describe("original ID layout with synthetic acceptance conditions", () => {
+ it("ignores unrelated summary tables outside the acceptance contract", () => {
+  const summary = "\n## 歷史比較\n| 需求 | 驗收條件 |\n| --- | --- |\n| 非正式摘要 | 原型 |";
+  expect(parseFrContract(issue.body + summary, frd).required).toEqual(frs);
+ });
  it("preserves the27 original FR IDs and38 TP mappings using synthetic conditions, without fabricated AC", () => {
   expect(tps).toHaveLength(38);
   const result = lintAcceptanceCoverage(source, draft, pendingLedger());

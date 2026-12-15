@@ -11,8 +11,8 @@ const kinds = {
   engineering: { kind: z.literal("engineering-only"), commentId: z.number().int().positive() },
   carry: carryFields,
 };
-const fr = { requirementId: z.string().regex(/^FR-\d{3}$/) };
-const tp = { testPointId: z.string().regex(/^TP-\d{3}$/), requirementIds: z.array(z.string().regex(/^FR-\d{3}$/)).min(1) };
+const fr = { requirementId: z.string().regex(/^FR-\d{2,3}$/) };
+const tp = { testPointId: z.string().regex(/^TP-\d{2,3}$/), requirementIds: z.array(z.string().regex(/^FR-\d{2,3}$/)).min(1) };
 export const frCoverageSchema = z.object({
   schemaVersion: z.literal(2), contractKind: z.literal("frd-fr-tp"),
   issue: z.string().regex(/^https:\/\/github\.com\/daodaoedu\/daodao\/issues\/[1-9]\d*$/),
