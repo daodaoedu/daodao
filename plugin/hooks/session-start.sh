@@ -116,6 +116,10 @@ fi
 # 跑了已下架的 OMP 模型；已安裝 plugin 其實早已更新。只比對本機 origin/main，不連網。
 if [ -n "$GIT_ROOT" ] && [ -d "$GIT_ROOT/plugin/skills" ] \
   && git -C "$GIT_ROOT" rev-parse --verify -q refs/remotes/origin/main >/dev/null; then
+  registry=plugin/skills/test-acceptance/references/actors.json
+  if git -C "$GIT_ROOT" cat-file -e "origin/main:$registry" 2>/dev/null; then
+    echo "🔎 DEV 驗收帳號依角色查名錄（安裝版可能過期）　git show origin/main:$registry"
+  fi
   skills_behind=$(git -C "$GIT_ROOT" rev-list --count HEAD..refs/remotes/origin/main -- plugin/skills plugin/docs 2>/dev/null || echo 0)
   if [ "${skills_behind:-0}" -gt 0 ]; then
     root_branch=$(git -C "$GIT_ROOT" branch --show-current 2>/dev/null)

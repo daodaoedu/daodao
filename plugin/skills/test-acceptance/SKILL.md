@@ -1,6 +1,6 @@
 ---
 name: test-acceptance
-description: "PM 驗收：依當前可用工具實測 Planning board 上 Status=Acceptance 的 daodao issue，將實測截圖附到 issue 驗收留言；PASS 關 issue、FAIL 移 Need Fix、受阻留 Acceptance 加 acceptance:blocked。"
+description: "查詢 DEV 驗收測試帳號、角色與登入方式，或執行 PM 驗收：依當前可用工具實測 Planning board 上 Status=Acceptance 的 daodao issue，將實測截圖附到 issue 驗收留言；PASS 關 issue、FAIL 移 Need Fix、受阻留 Acceptance 加 acceptance:blocked。"
 ---
 
 先讀 [AI 檢核與人工審核共用流程](../../docs/ai-human-review-workflow.md)，依當前客戶端可用工具執行；先完成適用檢核與修訂，再交人審核決策。
@@ -8,6 +8,8 @@ description: "PM 驗收：依當前可用工具實測 Planning board 上 Status=
 # test-acceptance
 
 本階段必做[全流程防錯與復盤](../../docs/ai-human-review-workflow.md#全流程防錯與復盤)：開始時查相關風險與前階段未解項，交接時附實際檢查、證據與短復盤；依本 skill 權限處理，不新增產品 AC。
+
+只查帳號時，依[測試帳號](references/environment.md#測試帳號)查[DEV 帳號名錄](references/actors.json)，回覆適用角色、登入方式與尚未核實的條件即可。查詢本身不啟動驗收、不登入、不發留言。執行驗收時也先定位身分，再檢查瀏覽器。
 
 代替 PM（`peggy1213-create`）執行工程師交付的「🙋 請驗收」留言：照留言步驟在 dev 實測、留證據、寫繁體中文驗收報告，再依 [move-board-card](../move-board-card/SKILL.md)「Need Fix 只收 AC 失敗」的分流移卡。上游是 [verify-deploy](../verify-deploy/SKILL.md) 發的交接留言（格式見 [issue-status-comment.md](../../templates/issue-status-comment.md)「交給 PM 驗收」段，發前有 `acceptance-lint` 把關）。
 
