@@ -4,15 +4,17 @@
 
 ## 測試帳號
 
-PM 專用的測試帳號（不是個人帳號），依實際角色使用，不互相代用：
+先查[DEV 帳號名錄](actors.json)，按 `audience` 和 `key` 精確定位。交接有指定帳號就核對該帳號，不能自行換人。沒有指定時依下表找候選人。不要從 Markdown 中擷取第幾個 email、用瀏覽器目前登入者或拿工程 fixture 代替 PM。
 
-| 角色 | 帳號 | 登入方式 |
+| PM 用途 | 名錄 key | Google 帳號 |
 |---|---|---|
-| admin | `peichun1213@gmail.com` | Google |
-| 一般使用者 | `tlshare123@gmail.com` | Google（使用者已確認可登入） |
-| admin 備用 | `wedialogbox@gmail.com` | Google；目前實際為 Admin，不作一般使用者 |
+| 一般使用者 | `pm-user` | `tlshare123@gmail.com` |
+| 管理員 | `pm-admin` | `peichun1213@gmail.com` |
+| 備用管理員，須另核對角色 | `pm-admin-alternate` | `wedialogbox@gmail.com` |
 
-帳號 ID、預期全域角色及登入能力來源見 [actors.json](actors.json)。這是預期契約，不是即時權限保證；工程交接前須執行[帳號與權限唯讀前置檢查](../../verify-deploy/references/acceptance-actor-preflight.md)。Google 登入能力與工程 dev-login 分開記錄：301／306 為既有 PM 指定帳號，295 由使用者確認；前置檢查不證明 Google OAuth 可用。組織管理員／講師／團友是情境權限，不能從全域 User／Admin 角色推定。
+- **來源**。安裝版缺檔或與主線不一致時，在 daodao 根目錄用 `git show origin/main:plugin/skills/test-acceptance/references/actors.json` 及同目錄的 `environment.md` 查核。版本號相同也可能內容不同。無 Git 時讀同包名錄或可用的主線文件。查不到時列明缺少的來源或身分，不猜帳號。
+- **權限**。名錄記載預期值。工程交接先跑[帳號與權限唯讀前置檢查](../../verify-deploy/references/acceptance-actor-preflight.md)，核對 UUID、email、完整角色集合及組織與場次關係。多出角色也算不符，不調整角色或放寬預期值。全域 User 不保證是純學員，Admin 也不保證是團主。
+- **登入**。已找到身分但 Google 選單沒有該帳號時，在指定工作階段用「使用其他帳戶」走一般登入。需密碼或二次驗證時只標記該角色待本人登入，不詢問帳密。已授權的工程 dev-login 可驗權限及操作，無法證明 Google OAuth 或 PM 驗收通過。
 
 不在報告或截圖裡留密碼、驗證碼或 token。請驗收留言指定別的帳號時照留言；那個帳號 PM 登不進去就 BLOCKED。
 
@@ -32,8 +34,8 @@ PM 專用的測試帳號（不是個人帳號），依實際角色使用，不�
 | 角色 | 用在 | PM 怎麼登入 |
 |---|---|---|
 | 未登入 | 公開頁、登入前流程 | 用沒有登入的瀏覽器視窗（無痕視窗或登出後確認） |
-| 一般使用者 | 產品 Web 的使用者畫面 | `tlshare123@gmail.com`，Google 登入 |
-| admin | 管理後台；需要管理員權限的產品畫面 | `peichun1213@gmail.com`，Google 登入（後台要求帳號有 admin／superadmin 角色） |
+| 一般使用者 | 產品 Web 的使用者畫面 | `pm-user`，Google 登入 |
+| admin | 管理後台；需要管理員權限的產品畫面 | `pm-admin`，Google 登入（後台要求帳號有 admin／superadmin 角色） |
 | 團主／講師、團友 | 燈塔場次、共同挑戰 | 請驗收留言必須寫明用哪個 PM 帳號、該帳號已被加進哪個組織／場次；沒寫就 BLOCKED |
 
 驗收前先讀交接的[情境、占用與清理安排](../../verify-deploy/references/acceptance-scenarios.md)。同一組織／場次可能同時供多張卡使用；只清理本卡明確擁有且不影響其他待驗卡的資料，沒有還原／清理回讀時保留給工程處理，不自行刪除整個共用組織。

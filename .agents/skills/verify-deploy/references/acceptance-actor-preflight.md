@@ -15,7 +15,7 @@
 }
 ```
 
-管理員用 registry 的 `pm-admin`：UUID `99ce484c-d37d-488b-9e8d-080ba703864f`、`peichun1213@gmail.com`、`["Admin"]`。`wedialogbox@gmail.com` 目前為 Admin，不能填為 User；不符時 BLOCKED，不自動降權。角色集合必須完全相同，SuperAdmin 不代替 Admin，也不代替 User。
+管理員查名錄的 `pm-admin`，一般使用者查 `pm-user`。備用帳號 `pm-admin-alternate` 也須核對完整角色集合。例如預期只有 Admin，實際另有 software_engineer 時，該身分判 BLOCKED，不能當成純 Admin 或 User。不得自動降權。
 
 需要組織或已加入場次時，在同一份契約加入必要項目，例如：
 
