@@ -64,6 +64,8 @@ commit 時必須依序執行：
 
 完整規則只在各 skill 裡；遇到下列情況，先讀對應的 skill 再動手。本檔列出的 `plugin/skills/...` 路徑是正本位置，不是執行來源：執行時用已安裝的 plugin 版本（Claude Code 用 Skill tool `daodao:<name>`），沒有安裝版時讀 `git show origin/main:plugin/skills/<name>/SKILL.md`。工作樹停在落後 main 的分支時，裡面的 `plugin/skills/` 是過期副本，不要直接照著做（SessionStart 會提示落後幾個 commit）。
 
+查驗收帳號時，先按交接指定的身分或角色查 DEV 名錄。安裝版缺少名錄、與主線不一致或角色有疑義時，在 daodao 根目錄讀 `git show origin/main:plugin/skills/test-acceptance/references/actors.json` 和 `git show origin/main:plugin/skills/test-acceptance/references/environment.md`。依 key 與 audience 選人，交接前核對即時權限。Google 未登入時保留已找到的帳號，只說明缺少的登入步驟。
+
 | 情況 | 讀這個 |
 |------|--------|
 | 開 issue、開卡、新增任務 | `plugin/skills/request-feature/SKILL.md` |
@@ -71,6 +73,7 @@ commit 時必須依序執行：
 | 使用者遇到操作異常，或開發／CI 錯誤要追蹤 | `plugin/skills/report-bug/SKILL.md` |
 | 開始開發 issue、接手任務、發 PR | `plugin/skills/develop/SKILL.md` |
 | 收集 PR feedback、看 PR review | `plugin/skills/collect-pr-feedback/SKILL.md` |
+| 查驗收帳號、測試身分與登入方式 | `plugin/skills/test-acceptance/references/environment.md` |
 | PR merged 後收尾 | `plugin/skills/verify-deploy/SKILL.md` |
 | 發版到正式站、hotfix | `plugin/skills/release-prod/SKILL.md` |
 | 移動 Planning board 卡片狀態 | `plugin/skills/move-board-card/SKILL.md` |

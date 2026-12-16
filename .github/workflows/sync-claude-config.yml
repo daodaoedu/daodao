@@ -89,6 +89,8 @@ jobs:
         run: bash .github/scripts/ensure-labels.sh "${{ github.repository_owner }}/${{ matrix.repo }}"
 
       - name: Sync settings, workflows, and review scripts
+        env:
+          TARGET_REPO: ${{ matrix.repo }}
         run: |
           # 2026-09-21 起 hooks 與 skills 不再逐檔複製——那是漂移的來源。
           # 子專案只收一份 settings.json 指向 marketplace，內容由 daodao plugin 提供，
@@ -119,6 +121,19 @@ jobs:
               cp ".github/workflows/$wf" "target/.github/workflows/$wf"
             fi
           done
+
+          # These public repos block pull_request_target. Their evidence check is advisory:
+          # the PR can change the workflow, but the checker still comes from the default branch.
+          # Keep the trusted trigger for repos that require this check before merging.
+          case "$TARGET_REPO" in
+            daodao-admin-ui|daodao-ai-backend)
+              gate=target/.github/workflows/pr-evidence-gate.yml
+              sed -e 's/^  pull_request_target:$/  pull_request:/' \
+                  -e 's/^# 安全：用 pull_request_target，/# 安全：此 pull_request 檢查僅供提示，/' \
+                  .github/workflows/pr-evidence-gate.yml > "$gate"
+              grep -qx '  pull_request:' "$gate"
+              ;;
+          esac
 
           # Trusted Context Pack runtime and regression contracts
           mkdir -p target/.github/scripts

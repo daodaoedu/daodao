@@ -214,3 +214,19 @@ describe('session-start：工作樹 skill 正本落後 main', () => {
     expect(runHook(gitRoot(false))).not.toContain('落後 origin/main')
   })
 })
+
+it('安裝版缺名錄時能從 main 找到驗收帳號，提示不輸出帳號內容', () => {
+  const root = fakeRoot([])
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args])
+  const file = 'plugin/skills/test-acceptance/references/actors.json'
+  mkdirSync(join(root, 'plugin/skills/test-acceptance/references'), { recursive: true })
+  git('init', '-q')
+  expect(runHook(root)).not.toContain('origin/main:' + file)
+  writeFileSync(join(root, file), '{"actors":[{"email":"private@example.com"}]}')
+  git('add', file)
+  git('-c', 'user.name=test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'registry')
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+  const output = runHook(root)
+  expect(output).toContain('git show origin/main:' + file)
+  expect(output).not.toContain('private@example.com')
+})

@@ -4,6 +4,8 @@ description: >-
   以 issue 為單位的隔離平行開發流程。每個 issue 在 worktrees/編號-slug/ 建立獨立 worktree（或 clone）+ task.md manifest，多個 session 可同時開發不同 issue 互不干擾。Use when starting development on a GitHub issue, running parallel multi-issue development, or resuming a task from worktrees/. Trigger words: 開發 issue、開工、develop、平行開發、接手任務、發 PR、任務收尾。取代已退役的 dev-branch-workflow。
 ---
 
+需要 DEV 測試身分時，先按[驗收帳號指引](../test-acceptance/references/environment.md#測試帳號)查[帳號名錄](../test-acceptance/references/actors.json)。工程冒煙與 PM 重播分開選人，先核對目標情境再開瀏覽器。
+
 # Dev Task — Issue 隔離開發流程
 
 本階段必做[全流程防錯與復盤](../../docs/ai-human-review-workflow.md#全流程防錯與復盤)：開始時查相關風險與前階段未解項，交接時附實際檢查、證據與短復盤；依本 skill 權限處理，不新增產品 AC。

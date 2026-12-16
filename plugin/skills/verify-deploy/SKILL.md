@@ -15,6 +15,8 @@ AI 完成適用的證據查核、文件修訂與自審，人審核結果及尚�
 
 PM 卡的「合併＋冒煙」標準交付包含 §2.5 的 PM 同帳號重播、還原保留資料、移 Acceptance 與發布交接；既有授權涵蓋這些標準輸出，不等使用者再次催促。工程冒煙 PASS 不是本流程的停止點。只有使用者明確限縮範圍，或查證後仍無法自行排除的外部阻擋，才保留未完成狀態；「還沒準備 PM 資料／沒開始重播」是待做工作，不是 blocker。
 
+先從[帳號名錄](../test-acceptance/references/actors.json)依[驗收帳號指引](../test-acceptance/references/environment.md#測試帳號)確認每個角色。工程可用已授權的同帳號 dev-login 執行[唯讀前置檢查](references/acceptance-actor-preflight.md)及網頁重播。Google 重新驗證只影響需要它的步驟，其他可驗項繼續。
+
 準備 fixture 前先審查資料生命週期：從實際 scheduler／時間判定、consume 操作及外部更新來源，列出每筆必要值與已知轉移；不能用「目前 active」推論直到 PM 驗完都有效。依 [收尾完成契約](references/closeout-contract.md) 保存來源與審查，選擇能涵蓋保留期限的資料。
 
 開始前先分開 **工程冒煙後可清理** 與 **保留給 PM** 的資料。PM 資料契約先列帳號／角色、入口、必要值、每一步預期、重設方式與期限；依[情境與占用契約](references/acceptance-scenarios.md)逐卡記錄資源及 read/write/consume，登記共用占用與保留安排；準備、重建或清理資料時走[已整合的異動攔截入口](references/acceptance-mutation-guard.md)，不能繞過保留中的 claim；不能清掉其他待驗卡使用的父層組織／場次。後面的同帳號實跑引用同一份契約，不在工程清理後才補想驗收資料。
