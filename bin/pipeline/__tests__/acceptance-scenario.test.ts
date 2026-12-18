@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, lstatSync, mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { acceptanceScenarioSchema, initializeAcceptanceStateDirectory, runScenarioOperation } from "../acceptance-scenario.js";
@@ -167,5 +167,49 @@ describe("atomic local reservations", () => {
     runScenarioOperation("acquire", contract(), dir, { now });
     writeFileSync(join(dir, "ledger.json"), " ".repeat(10 * 1024 * 1024 + 1));
     expect(runScenarioOperation("check", contract(), dir, { now }).reason).toBe("unsafe-ledger-file");
+  });
+});
+
+describe("recoverable reservation contracts", () => {
+  it("saves the validated contract privately, preserving the original file on retries", () => {
+    const dir = directory(), input = contract();
+    const first = runScenarioOperation("acquire", input, dir);
+    const archive = join(dir, "contracts", first.contractDigest + ".json");
+    expect(JSON.parse(readFileSync(archive, "utf8"))).toEqual(input);
+    expect(lstatSync(archive).mode & 0o777).toBe(0o600);
+    expect(lstatSync(join(dir, "contracts")).mode & 0o777).toBe(0o700);
+    const before = lstatSync(archive);
+    expect(runScenarioOperation("acquire", input, dir).status).toBe("RESERVED");
+    expect(lstatSync(archive)).toMatchObject({ ino: before.ino, mtimeMs: before.mtimeMs });
+    unlinkSync(archive);
+    expect(runScenarioOperation("check", input, dir).status).toBe("RETAINED");
+    expect(existsSync(archive)).toBe(false);
+    expect(runScenarioOperation("acquire", input, dir).status).toBe("RESERVED");
+    expect(JSON.parse(readFileSync(archive, "utf8"))).toEqual(input);
+    const other = runScenarioOperation("acquire", contract("other", "write"), dir);
+    expect(other.reason).toBe("resource-conflict");
+    expect(existsSync(join(dir, "contracts", other.contractDigest + ".json"))).toBe(false);
+  });
+
+  it.each(["directory-link", "file-link", "hardlink", "mismatch", "public"])("blocks unsafe archives without changing the ledger or file (%s)", type => {
+    const dir = directory(), input = contract(), outside = directory();
+    const { contractDigest } = runScenarioOperation("validate", input, dir);
+    const folder = join(dir, "contracts"), name = contractDigest + ".json", archive = join(folder, name);
+    const original = readFileSync(join(dir, "ledger.json"), "utf8");
+    if (type === "directory-link") symlinkSync(outside, folder);
+    else {
+      mkdirSync(folder, { mode: 0o700 });
+      if (type === "file-link") symlinkSync(join(outside, name), archive);
+      else {
+        const contents = type === "mismatch" ? "unexpected" : JSON.stringify(acceptanceScenarioSchema.parse(input)) + "\n";
+        writeFileSync(archive, contents, { mode: 0o600 });
+        if (type === "public") chmodSync(archive, 0o644);
+        if (type === "hardlink") linkSync(archive, join(outside, "linked"));
+      }
+    }
+    expect(runScenarioOperation("acquire", input, dir).status).toBe("BLOCKED");
+    expect(readFileSync(join(dir, "ledger.json"), "utf8")).toBe(original);
+    expect(existsSync(join(outside, name))).toBe(false);
+    if (type === "mismatch") expect(readFileSync(archive, "utf8")).toBe("unexpected");
   });
 });

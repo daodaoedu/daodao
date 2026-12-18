@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { homedir } from "node:os";
 import { z } from "zod";
@@ -78,7 +78,7 @@ const ledgerSchema = z.object({
     }
   }
 });
-type Ledger = z.infer<typeof ledgerSchema>;
+export type Ledger = z.infer<typeof ledgerSchema>;
 
 export function resourceKey(resource: z.infer<typeof resourceSchema>): string {
   return `${resource.environment}:${resource.type}:${resource.id}`;
@@ -91,7 +91,7 @@ function regularFile(path: string): boolean {
   const stat = lstatSync(path);
   return stat.isFile() && !stat.isSymbolicLink();
 }
-function privateFile(path: string, maxBytes: number): boolean {
+export function privateFile(path: string, maxBytes: number): boolean {
   const stat = lstatSync(path);
   return regularFile(path) && typeof process.getuid === "function" && stat.uid === process.getuid()
     && (stat.mode & 0o077) === 0 && stat.nlink === 1 && stat.size <= maxBytes;
@@ -122,7 +122,7 @@ export function defaultAcceptanceReservationStateDirectory(): string {
   return configured ?? join(homedir(), ".daodao", "acceptance-reservations", "dev");
 }
 
-function existingLedger(stateDir: string): Ledger {
+export function existingLedger(stateDir: string): Ledger {
   const marker = join(stateDir, ".initialized"), file = join(stateDir, "ledger.json");
   if (!pathPresent(marker) || !privateFile(marker, 100)
       || readFileSync(marker, "utf8") !== "acceptance-reservations-v1\n") throw new AcceptanceMutationBlocked("invalid-state-marker");
@@ -132,10 +132,33 @@ function existingLedger(stateDir: string): Ledger {
   return parsed.data;
 }
 
-function requirePrivateStateDirectory(stateDir: string): void {
+export function requirePrivateStateDirectory(stateDir: string): void {
   const stat = lstatSync(stateDir);
   if (!stat.isDirectory() || stat.isSymbolicLink() || typeof process.getuid !== "function"
       || stat.uid !== process.getuid() || (stat.mode & 0o077) !== 0) throw new AcceptanceMutationBlocked("unsafe-state-directory");
+}
+
+// Called under the ledger lock. Publish a complete, digest-bound file without replacing
+// any existing entry. An interrupted ledger update may leave a reusable backup.
+function archiveContract(stateDir: string, contract: AcceptanceScenario): void {
+  const directory = join(stateDir, "contracts");
+  if (!pathPresent(directory)) mkdirSync(directory, { mode: 0o700 });
+  requirePrivateStateDirectory(directory);
+  const destination = join(directory, scenarioDigest(contract) + ".json");
+  const content = JSON.stringify(contract) + "\n";
+  if (pathPresent(destination)) {
+    if (!privateFile(destination, Buffer.byteLength(content)) || (lstatSync(destination).mode & 0o777) !== 0o600
+        || readFileSync(destination, "utf8") !== content) throw new AcceptanceMutationBlocked("unsafe-contract-archive");
+    return;
+  }
+  const temporary = join(directory, ".contract-" + randomUUID() + ".tmp");
+  writeFileSync(temporary, content, { mode: 0o600, flag: "wx" });
+  try {
+    if ((lstatSync(temporary).mode & 0o777) !== 0o600) throw new AcceptanceMutationBlocked("unsafe-contract-archive");
+    linkSync(temporary, destination);
+  } finally {
+    unlinkSync(temporary);
+  }
 }
 
 /** Explicit initialization never repairs or replaces an existing state file. */
@@ -280,16 +303,20 @@ export function runScenarioOperation(
       return { ...report, reason: "generation-released" };
     }
     if (!current && operation !== "acquire") return { ...report, reason: "reservation-not-found" };
-    if (current && operation !== "release") return { ...report, status: operation === "acquire" ? "RESERVED" : "RETAINED" };
+    if (current && operation === "check") return { ...report, status: "RETAINED" };
     if (operation === "acquire") {
       const conflicts: NonNullable<ScenarioReport["conflicts"]> = [];
       for (const reservation of ledger.reservations.filter(row => row.state === "retained")) {
+        if (reservation === current) continue;
         for (const wanted of contract.resources) {
           const held = reservation.resources.find(item => resourceKey(item) === resourceKey(wanted));
           if (held && (held.usage !== "read" || wanted.usage !== "read")) conflicts.push({ issue: reservation.issue, generation: reservation.generation, resource: resourceKey(wanted) });
         }
       }
       if (conflicts.length) return { ...report, reason: "resource-conflict", conflicts };
+      try { archiveContract(stateDir, contract); }
+      catch { return { ...report, reason: "contract-archive-unavailable" }; }
+      if (current) return { ...report, status: "RESERVED" };
       ledger.reservations.push({ issue: contract.issue, generation: contract.generation, taskOwner: contract.taskOwner,
         contractDigest: digest, resources: contract.resources, acquiredAt: now, reviewAt: contract.retention.reviewAt, state: "retained" });
     } else if (current && release?.success) {
