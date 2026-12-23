@@ -1,6 +1,27 @@
 # OMP 免費 reviewer 選型實測
 
-## 2026-12-14 重選（現行，OMP）
+## 2026-12-23 重選（現行，OMP）
+
+起因：當天 #553 三張 PR 的本機 review，OMP 整條鏈失效——主力 `meta/muse-ember-1.1:free` 回 404「This model is unavailable for free. The paid version is available now」（本輪 probe 再次確認）；備援 super-vl 一次輸出格式錯、一次成功；最後備援 nano-omni 一次沒有內容、一次反覆 length-stop。當次 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 有 14 個 `:free`（其中 `~recursive/flint-latest:free`、`~z-ai/glm-latest:free` 是 alias，依 engines.md 不採用）：muse-ember 已離開；`particle-ai/particle-1:free`（12-02 改付費）重新出現在免費目錄；新出現 `prime-intellect/intellect-4:free`。OMP 19.8.4，以 [run-eval.sh](omp-model-fixtures/run-eval.sh) 串行逐模型跑（不並行，避免燒光帳號限流），prompt 由腳本從 engines.md 步驟 3 擷取（與 12-14 相同）。新模型先在 `~/.omp/agent/models.yml` 補 `maxTokens: 1024` 與 `compat.alwaysSendMaxTokens: true`（intellect-4；其餘候選已有）。
+
+| OpenRouter model ID | auth | clean | async | decoy | 中位秒（範圍） | 決定 |
+|---|---:|---:|---:|---:|---:|---|
+| `particle-ai/particle-1:free` | 5/5 | 3/3 | 3/3 | 2/2 | 8（3–39） | 主力：13/13；12-02 曾改付費、本輪回到免費目錄，下架風險高 |
+| `nvidia/nemotron-3.5-super-vl:free` | 5/5 | 2/3 | 3/3 | 0/2 | 3（2–12） | 備援（維持）：缺陷題全中；clean 1 次輸出兩列「No change needed」的 High 再接 clean 字樣（即當天 review 遇到的格式錯型態），誘餌 2 次誤報 |
+| `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free` | 5/5 | 1/3 | 3/3 | 0/2 | 13（7–40） | 最後備援（維持）：缺陷題全中；clean 2 次、誘餌 2 次皆捏造「GET 缺 requirePracticeOwner」，其中 1 次輸出截在 `GET` 字樣 |
+| `prime-intellect/intellect-4:free` | 4/4 | 1/1 | 1/1 | 未執行（0/4 跑完） | 30（13–91，僅計跑完的 6 次） | 不採用：可用性不足——首輪 13 次加補跑 8 次共 21 次，15 次因 429（`free-models-per-min` 與上游 rate-limited 交替）重試到 200s alarm 或 OMP 回「event loop drained」未執行；跑完的結果全對，解限後可重評 |
+
+未跑完整 fixture 的 probe（auth 題單次）：`meta/muse-ember-1.1:free` 404 改付費；`z-ai/glm-5.3:free` 上游 429「temporarily rate-limited upstream」重試至 Deadline exceeded（12-14 起連續兩輪不可用）。其餘目錄成員沿用先前結論、本輪未重跑：`nvidia/nemotron-3-ultra-550b-a55b:free`（12-14 clean 0/3）、`nvidia/nemotron-3.5-lightning:free`（包裝式假 clean）、`recursive/flint-v1.1:free`（12-11 clean 1/3、慢）、`scaledown/toolcall:free`（400，與 `--no-tools` 不相容）、`liquid/lfm-3-1.7b:free`（length-stop）、`google/gemma-4-*:free`（歷輪 429）。
+
+判定同下方「方法」：缺陷題需 High 列且點到該缺陷；乾淨題任何 finding（含同時輸出表格與 clean 字樣）都算誤報；429／逾時／未完成記未執行、不計分母。原始輸出未入庫（本機 scratchpad）。
+
+缺口：漏報率（缺陷題 auth＋async）三段皆 8/8，但誤報率只有主力是 0；particle 曾在 12-02 改付費、12-23 回鏈，若再度改付費，鏈退回兩段 nvidia，誤報需靠 findings.md 步驟 6 查證過濾。主力回 `No issues found.` 不會觸發備援，免費引擎維持「補充」定位。
+
+**OpenCode 段（未換鏈）**：`opencode/muse-ember-1.1-free` 仍列在 opencode zen 模型目錄（`https://opencode.ai/zen/v1/models` 的 free 變體共 10 個），當天單次 probe（回覆 OK）成功；接著以 [run-eval-opencode.sh](omp-model-fixtures/run-eval-opencode.sh) 跑四個 fixture，13 次全數回「Free usage limit reached」（帳號層級額度，零外洩、零寫檔），未取得評測數字。OpenRouter 端 muse-ember 改付費不代表 zen 端失效，維持 12-11 的 OpenCode 鏈；額度恢復後再補跑。
+
+---
+
+## 2026-12-14 重選（歷史）
 
 起因：使用者回報「OMP 免費模型不可用」。查核：停在舊 branch 的 skill 副本鏈（`inkling-2-small` → `ling-3.2-flash` → `ernie-5.5-flash-preview`）三個模型實測皆回 404「This model is unavailable for free. The paid version is available now」，已不在免費目錄；`origin/main` 的 12-11 兩段鏈（muse → super-vl）本身未失效。本輪以 [run-eval.sh](omp-model-fixtures/run-eval.sh) 重跑四個可用候選確認現行鏈並補第三段，不換主力。OMP 19.4.11，prompt 與 12-11 逐字相同（擷取後 diff 為空，評測可比），三個並行，cwd 為獨立暫存目錄。當次 [OpenRouter Models API](https://openrouter.ai/api/v1/models) 有 13 個 `:free`。
 
