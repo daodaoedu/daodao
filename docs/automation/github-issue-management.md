@@ -59,6 +59,10 @@ Board 另有「類別」欄位（2026-11-01，#453），每張卡選一個，「
 
 開卡時用 `board.ts set <n> todo --category <類別>` 一起設；事後補或改用 `board.ts category <n> <類別>`。`bug`／`enhancement` label 記工作類型，類別記這張卡給誰看，兩者不互相推導（例如 CI 壞掉是 `bug` label＋工程流程）。
 
+新增或移動尚未分類的卡時必須帶 `--category`，否則 CLI 在寫入前停止。已分類的卡沿用原值，既有卡移至 Done 可略過分類。
+
+GitHub Auto-add 可繞過 CLI。每日稽核用 `board.ts audit --fill-recurring`，只補中央 repo 仍開啟、狀態為 Todo 且未分類的兩種固定格式：有 `code-review` 標籤的「[Review 彙整] YYYY-MM-DD Code Review 報告」歸清單／報告，有 `bug` 標籤的「[驗收 fixture] 每日健康檢查失敗」歸工程流程。只寫類別，寫入失敗仍列在報告。其他卡由開卡人查[未分類視圖](https://github.com/orgs/daodaoedu/projects/10/views/7)判斷。單跑 `board.ts audit` 維持唯讀，預覽補值可加 `--fill-recurring --dry-run`。
+
 Priority 是組織層級的 issue 欄位（不是 Board 自訂欄位），選項為 Urgent／High／Medium／Low，與 scope 分開；不新增 priority labels，也不在標題寫 [P1]。
 
 ## 3. Issue state 與 Board Status

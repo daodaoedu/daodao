@@ -35,7 +35,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GIT_HUB_ACCESS_TOKEN }}
         run: |
-          npx --yes tsx@4.19.2 bin/pipeline/board.ts audit > audit.md
+          npx --yes tsx@4.19.2 bin/pipeline/board.ts audit --fill-recurring > audit.md
           cat audit.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upsert the board-audit issue
@@ -55,7 +55,7 @@ jobs:
             echo
             cat audit.md
             echo
-            echo '處理方式見 `plugin/skills/move-board-card/SKILL.md`（移卡一律 `pnpm -s tsx bin/pipeline/board.ts set <n> <status>`）。本 issue 是自動報告，不放 Planning board、不走驗收。'
+            echo '處理方式見 [移卡說明](https://github.com/daodaoedu/daodao/blob/main/plugin/skills/move-board-card/SKILL.md)。[未分類卡片](https://github.com/orgs/daodaoedu/projects/10/views/7) 請先補類別。本 issue 是自動報告，不放 Planning board、不走驗收。'
           } > body.md
           if [ -z "$num" ]; then
             if [ "$has_findings" = 1 ]; then

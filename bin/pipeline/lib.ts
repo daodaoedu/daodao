@@ -7,6 +7,7 @@
  * Historical prompts and templates live under docs/archive/automation/.
  */
 import {
+  type BoardCategory,
   ACCEPTANCE_SLE_BUSINESS_DAYS,
   BLOCKED_ACCEPTANCE_LABEL,
   BLOCKED_ACCEPTANCE_MAX_HOURS,
@@ -19,6 +20,16 @@ import {
 } from "./types.js";
 
 // ── Board audit (pure) ──────────────────────────────────────────────────
+
+// Only fill recognized Auto-add templates, never infer from a label alone.
+export function recurringCategory(card: AuditCard): BoardCategory | null {
+  if (card.category !== null || card.status !== "Todo" || card.issueState !== "OPEN") return null;
+  if (card.labels.includes("code-review") && /^\[Review 彙整\] \d{4}-\d{2}-\d{2} Code Review 報告$/.test(card.title)) {
+    return "清單／報告";
+  }
+  if (card.labels.includes("bug") && card.title === "[驗收 fixture] 每日健康檢查失敗") return "工程流程";
+  return null;
+}
 
 export interface AuditCard {
   number: number;
