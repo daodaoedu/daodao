@@ -111,7 +111,7 @@ function cmdSet(): void {
   const assign = statusName === "Acceptance" ? [PM_LOGIN] : [];
   if (statusName === "Acceptance") guardAcceptanceHandoff(num, add, remove);
 
-  let item = findItem(num);
+  let item: Pick<NonNullable<ReturnType<typeof findItem>>, "itemId" | "status" | "category"> | null = findItem(num);
   // Auto-add can create a Todo without a category. Guard before any write, including item-add.
   if (!category && !item?.category && !(item && statusName === "Done")) {
     die(`#${num} 尚未分類，請加 --category <類別>，可用：${Object.keys(BOARD.categoryOptions).join(" | ")}`);
@@ -121,7 +121,7 @@ function cmdSet(): void {
     console.log(`${tag}#${num} 不在 board，先加入`);
     if (!DRY_RUN) {
       const url = `https://github.com/${OWNER}/${CENTRAL_REPO}/issues/${num}`;
-      item = { itemId: addBoardItem(url), status: null, category: null, url };
+      item = { itemId: addBoardItem(url), status: null, category: null };
     }
   }
   if (category) {
@@ -217,9 +217,14 @@ function cmdAudit(): void {
       }
       try {
         const current = findItem(card.number);
-        if (!current || current.status !== "Todo") continue;
-        if (current.category === null) setBoardCategory(current.itemId, category);
-        card.category = current.category ?? findItem(card.number)?.category ?? null;
+        if (!current) continue;
+        card.issueState = current.issueState;
+        card.title = current.title;
+        card.labels = current.labels;
+        card.category = current.category;
+        if (current.status !== "Todo" || recurringCategory(card) !== category) continue;
+        setBoardCategory(current.itemId, category);
+        card.category = findItem(card.number)?.category ?? null;
         if (!card.category) console.error(`#${card.number} 類別回讀失敗`);
       } catch {
         console.error(`#${card.number} 自動補類別失敗，保留在稽核報告`);

@@ -26,10 +26,10 @@ esac
 `, { mode: 0o755 });
     const response = (status: string, category: string | null, absent = false) => {
       const nodes = absent ? [] : [{
-        id: "item", project: { number: BOARD.projectNumber },
+        id: "item", project: { id: BOARD.projectId, number: BOARD.projectNumber },
         fieldValueByName: { name: status }, category: category && { name: category },
       }];
-      return JSON.stringify({ data: { repository: { issue: { projectItems: { nodes } } } } });
+      return JSON.stringify({ data: { repository: { issue: { title: "Task", state: "OPEN", labels: { nodes: [] }, projectItems: { nodes } } } } });
     };
     const result = spawnSync(process.execPath, [
       "--import", "tsx", fileURLToPath(new URL("../board.ts", import.meta.url)), "set", "42", ...args,
@@ -82,6 +82,10 @@ describe("board audit recurring Auto-add", () => {
     ["apply", ["--fill-recurring"], true, false],
     ["failed", ["--fill-recurring"], true, true],
     ["human", ["--fill-recurring"], false, false],
+    ["renamed", ["--fill-recurring"], false, true],
+    ["unlabeled", ["--fill-recurring"], false, true],
+    ["closed", ["--fill-recurring"], false, false],
+    ["same-number", ["--fill-recurring"], true, false],
     ["foreign", ["--fill-recurring"], false, false],
   ] as const)("%s protects manual edits and reports remaining gaps", (mode, flags, writes, missing) => {
     const dir = mkdtempSync(join(tmpdir(), "board-audit-"));
@@ -98,11 +102,19 @@ case "$*" in
   *) exit 2 ;;
 esac
 `, { mode: 0o755 });
-      const item = { id: "item", project: { number: BOARD.projectNumber }, fieldValueByName: { name: "Todo" },
+      const item = { id: "item", project: { id: BOARD.projectId, number: BOARD.projectNumber }, fieldValueByName: { name: "Todo" },
         category: null, content: { number: 42, title: "[Review 彙整] 2026-12-20 Code Review 報告", repository: { nameWithOwner: mode === "foreign" ? "other/daodao" : "daodaoedu/daodao" } } };
       const data = (data: unknown) => JSON.stringify({ data });
       const lookup = (category: { name: string } | null) =>
-        data({ repository: { issue: { projectItems: { nodes: [{ ...item, category }] } } } });
+        data({ repository: { issue: {
+          title: mode === "renamed" ? "manual task" : item.content.title,
+          state: mode === "closed" ? "CLOSED" : "OPEN",
+          labels: mode === "unlabeled" ? { nodes: [] } : { nodes: [{ name: "code-review" }] },
+          projectItems: { nodes: [
+            ...(mode === "same-number" ? [{ ...item, id: "other", project: { id: "other", number: 10 }, category: { name: "工程流程" } }] : []),
+            { ...item, category },
+          ] },
+        } } });
       const empty = { nodes: [] };
       const result = spawnSync(process.execPath, [
         "--import", "tsx", fileURLToPath(new URL("../board.ts", import.meta.url)), "audit", "--json", ...flags,

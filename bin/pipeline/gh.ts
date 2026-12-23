@@ -91,10 +91,10 @@ export function listBoardItemsLite(): BoardItem[] {
  */
 export function findBoardItemForIssue(
   issueNumber: number
-): { itemId: string; status: string | null; category: string | null; url: string } | null {
+) {
   const query = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") {
-    issue(number: ${issueNumber}) { url projectItems(first: 20) { nodes {
-      id project { number }
+    issue(number: ${issueNumber}) { url title state labels(first: 30) { nodes { name } } projectItems(first: 100) { nodes {
+      id project { id }
       fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
       category: fieldValueByName(name: "類別") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
     } } } } }`;
@@ -105,10 +105,13 @@ export function findBoardItemForIssue(
         repository: {
           issue: {
             url: string;
+            title: string;
+            state: "OPEN" | "CLOSED";
+            labels: { nodes: Array<{ name: string }> };
             projectItems: {
               nodes: Array<{
                 id: string;
-                project: { number: number };
+                project: { id: string };
                 fieldValueByName: { name?: string } | null;
                 category: { name?: string } | null;
               }>;
@@ -119,9 +122,10 @@ export function findBoardItemForIssue(
     }
   ).data.repository.issue;
   if (!issue) return null;
-  const item = issue.projectItems.nodes.find((n) => n.project.number === BOARD.projectNumber);
+  const item = issue.projectItems.nodes.find((n) => n.project?.id === BOARD.projectId);
   return item
-    ? { itemId: item.id, status: item.fieldValueByName?.name ?? null, category: item.category?.name ?? null, url: issue.url }
+    ? { itemId: item.id, status: item.fieldValueByName?.name ?? null, category: item.category?.name ?? null, url: issue.url,
+        title: issue.title, issueState: issue.state, labels: issue.labels.nodes.map(l => l.name) }
     : null;
 }
 
