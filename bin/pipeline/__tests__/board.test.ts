@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   auditCards,
+  recurringCategory,
   prTargets,
   businessDaysSince,
   classifyReturnComment,
@@ -432,5 +433,20 @@ describe("reacceptance status drift", () => {
   it("ignores discussion after the request and cards already in Acceptance", () => {
     expect(drift([request, { createdAt: "2026-09-19T23:50:00Z", body: "補充證據" }])).toHaveLength(1);
     expect(drift([request], "Acceptance")).toEqual([]);
+  });
+});
+
+describe("recurring board categories", () => {
+  const report = { title: "[Review 彙整] 2026-12-20 Code Review 報告", labels: ["code-review"], category: null };
+  it("recognizes only the scheduled report and fixture formats", () => {
+    expect(recurringCategory(card(report))).toBe("清單／報告");
+    expect(recurringCategory(card({ category: null, title: "[驗收 fixture] 每日健康檢查失敗", labels: ["bug"] }))).toBe("工程流程");
+    expect(recurringCategory(card({ ...report, title: "Code Review 報告格式錯誤" }))).toBeNull();
+    expect(recurringCategory(card({ ...report, labels: ["bug"] }))).toBeNull();
+  });
+  it("leaves classified, moved and closed issues alone", () => {
+    expect(recurringCategory(card({ ...report, category: "工程流程" }))).toBeNull();
+    expect(recurringCategory(card({ ...report, status: "Review" }))).toBeNull();
+    expect(recurringCategory(card({ ...report, issueState: "CLOSED" }))).toBeNull();
   });
 });

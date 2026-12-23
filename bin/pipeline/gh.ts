@@ -175,7 +175,24 @@ export interface IssueLinks {
   labelAddedAt: Record<string, string>;
 }
 
-/** One GraphQL round-trip per 50 issues: state, labels, and cross-referenced PRs. */
+// PR bodies and comment history can exceed the default 1 MiB child-process buffer.
+// Only retry read-only queries. Never truncate a body: its last line may link the card.
+function readIssues(fields: string[]): unknown[] {
+  const query = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") { ${fields.join("\n")} } }`;
+  try {
+    const out = execFileSync("gh", ["api", "graphql", "-f", `query=${query}`], {
+      encoding: "utf-8",
+      maxBuffer: 8 << 20,
+    });
+    return Object.values(JSON.parse(out).data.repository);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOBUFS" || fields.length < 2) throw error;
+    const mid = Math.floor(fields.length / 2);
+    return [...readIssues(fields.slice(0, mid)), ...readIssues(fields.slice(mid))];
+  }
+}
+
+/** Up to 50 issues per request: state, labels, and cross-referenced PRs. */
 export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks> {
   const result = new Map<number, IssueLinks>();
   for (let i = 0; i < numbers.length; i += 50) {
@@ -195,13 +212,8 @@ export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks>
             ... on CrossReferencedEvent { source { __typename ... on PullRequest { number state merged title body repository { name } } } }
             ... on ConnectedEvent { subject { __typename ... on PullRequest { number state merged title body repository { name } } } }
           } } }`
-      )
-      .join("\n");
-    const query = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") { ${fields} } }`;
-    const out = sh(`gh api graphql -f query='${query.replace(/'/g, "'\\''")}'`);
-    const repo = (JSON.parse(out) as { data: { repository: Record<string, unknown> } }).data
-      .repository;
-    for (const raw of Object.values(repo)) {
+      );
+    for (const raw of readIssues(fields)) {
       const node = raw as {
         number: number;
         state: "OPEN" | "CLOSED";
@@ -266,12 +278,8 @@ export function getIssueComments(
   for (let i = 0; i < numbers.length; i += 20) {
     const fields = numbers
       .slice(i, i + 20)
-      .map((n) => `i${n}: issue(number: ${n}) { number comments(last: ${last}) { pageInfo { hasPreviousPage startCursor } nodes { createdAt body url author { login } } } }`)
-      .join("\n");
-    const query = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") { ${fields} } }`;
-    const out = sh(`gh api graphql -f query='${query}'`);
-    const repo = (JSON.parse(out) as { data: { repository: Record<string, unknown> } }).data.repository;
-    for (const raw of Object.values(repo)) {
+      .map((n) => `i${n}: issue(number: ${n}) { number comments(last: ${last}) { pageInfo { hasPreviousPage startCursor } nodes { createdAt body url author { login } } } }`);
+    for (const raw of readIssues(fields)) {
       const node = raw as {
         number: number;
         comments: { pageInfo: { hasPreviousPage: boolean; startCursor: string | null }; nodes: Array<{ createdAt: string; body: string; url: string; author: { login: string } | null }> };
@@ -282,8 +290,10 @@ export function getIssueComments(
         while (complete && page.hasPreviousPage) {
           if (!page.startCursor) throw new Error("Comment pagination missing cursor");
           const cursor = JSON.stringify(page.startCursor);
-          const olderQuery = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") { issue(number: ${node.number}) { comments(last: 100, before: ${cursor}) { pageInfo { hasPreviousPage startCursor } nodes { createdAt body url author { login } } } } } }`;
-          const older = JSON.parse(execFileSync("gh", ["api", "graphql", "-f", `query=${olderQuery}`], { encoding: "utf-8", stdio: ["pipe", "pipe", "pipe"] })).data.repository.issue.comments as typeof node.comments;
+          const [previous] = readIssues([
+            `issue(number: ${node.number}) { comments(last: 100, before: ${cursor}) { pageInfo { hasPreviousPage startCursor } nodes { createdAt body url author { login } } } }`,
+          ]);
+          const older = (previous as { comments: typeof node.comments }).comments;
           if (older.pageInfo.hasPreviousPage && older.pageInfo.startCursor === page.startCursor) throw new Error("Comment pagination did not advance");
           comments.unshift(...older.nodes);
           page = older.pageInfo;

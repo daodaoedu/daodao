@@ -6,13 +6,14 @@
  *   pnpm tsx bin/pipeline/board.ts set <issue#> <status> [--category <類別>] [--add-label x]... [--remove-label y]... [--dry-run]
  *   pnpm tsx bin/pipeline/board.ts category <issue#> <類別> [--dry-run]
  *   pnpm tsx bin/pipeline/board.ts remove <issue#> [--dry-run]
- *   pnpm tsx bin/pipeline/board.ts audit [--json] [--stale-days <n>]
+ *   pnpm tsx bin/pipeline/board.ts audit [--fill-recurring] [--json] [--stale-days <n>]
  *   pnpm tsx bin/pipeline/board.ts pending [--json]   # 唯讀：Review／Acceptance／Need Fix 各卡在等誰決定什麼，附最新證據連結
  *
  * Status accepts aliases: todo | ready | wip / "in progress" | review | accept / acceptance |
  * needfix / "need fix" | done.
  * 類別 accepts 產品功能 | 產品 Bug | 工程流程 | 技術債／維運 | 清單／報告 and short aliases
  * (功能/feature, bug, 工程/eng, 技術債/維運/debt, 清單/報告/list); see CATEGORY_ALIASES.
+ * `set` requires --category for new or uncategorized cards, except closing existing cards as Done.
  * `set` adds the issue to the board first if it is not there yet; `set <n> accept` also
  * assigns the PM (PM_LOGIN) so the card shows up in their queue.
  * `set <n> accept` refuses unless the newest hand-off comment carries the acceptance-request marker
@@ -23,7 +24,7 @@
  * and request-feature (→ Todo). Done comes from the PM closing the issue (built-in workflow).
  */
 import { checkAcceptanceHandoff, labelsAfterChange, skipReasonError } from "./acceptance.js";
-import { auditCards, pendingDecisions, resolveCategory, resolveStatus, type AuditCard, type PendingCard } from "./lib.js";
+import { auditCards, pendingDecisions, recurringCategory, resolveCategory, resolveStatus, type AuditCard, type PendingCard } from "./lib.js";
 import {
   addBoardItem,
   addIssueAssignees,
@@ -111,6 +112,10 @@ function cmdSet(): void {
   if (statusName === "Acceptance") guardAcceptanceHandoff(num, add, remove);
 
   let item = findItem(num);
+  // Auto-add can create a Todo without a category. Guard before any write, including item-add.
+  if (!category && !item?.category && !(item && statusName === "Done")) {
+    die(`#${num} 尚未分類，請加 --category <類別>，可用：${Object.keys(BOARD.categoryOptions).join(" | ")}`);
+  }
   const tag = DRY_RUN ? "[dry-run] " : "";
   if (!item) {
     console.log(`${tag}#${num} 不在 board，先加入`);
@@ -119,17 +124,17 @@ function cmdSet(): void {
       item = { itemId: addBoardItem(url), status: null, category: null, url };
     }
   }
-  // Assign first: if it fails the card has not moved, so Acceptance never sits without its PM
+  if (category) {
+    console.log(`${tag}#${num} 類別 ${item?.category ?? "(none)"} → ${category}`);
+    if (!DRY_RUN && item) setBoardCategory(item.itemId, category);
+  }
+  // Assign before moving: if it fails the card has not moved, so Acceptance never sits without its PM
   if (assign.length) {
     console.log(`${tag}#${num} assignees +[${assign.join(",")}]`);
     if (!DRY_RUN) addIssueAssignees(CENTRAL_REPO, num, assign);
   }
   console.log(`${tag}#${num} ${item?.status ?? "(none)"} → ${statusName}`);
   if (!DRY_RUN && item) setBoardStatus(item.itemId, statusName);
-  if (category) {
-    console.log(`${tag}#${num} 類別 ${item?.category ?? "(none)"} → ${category}`);
-    if (!DRY_RUN && item) setBoardCategory(item.itemId, category);
-  }
 
   if (add.length || remove.length) {
     console.log(`${tag}#${num} labels +[${add.join(",")}] -[${remove.join(",")}]`);
@@ -174,7 +179,7 @@ function cmdRemove(): void {
 function cmdAudit(): void {
   const staleDays = parseInt(optValues("--stale-days")[0] ?? "3", 10);
   const items = listBoardItemsLite().filter(
-    (it) => it.issueNumber !== null && (it.repository ?? "").endsWith(`/${CENTRAL_REPO}`)
+    (it) => it.issueNumber !== null && it.repository === `${OWNER}/${CENTRAL_REPO}`
   );
   const links = getCentralIssueLinks(items.map((it) => it.issueNumber!));
   // Return comments are only judged for Need Fix cards (#338)
@@ -201,6 +206,26 @@ function cmdAudit(): void {
       labelAddedAt: l?.labelAddedAt,
     };
   });
+  // The default audit stays read-only. A failed fill must not suppress the daily report.
+  if (argv.includes("--fill-recurring")) {
+    for (const card of cards) {
+      const category = recurringCategory(card);
+      if (!category) continue;
+      if (DRY_RUN) {
+        console.error(`[dry-run] #${card.number} → ${category}`);
+        continue;
+      }
+      try {
+        const current = findItem(card.number);
+        if (!current || current.status !== "Todo") continue;
+        if (current.category === null) setBoardCategory(current.itemId, category);
+        card.category = current.category ?? findItem(card.number)?.category ?? null;
+        if (!card.category) console.error(`#${card.number} 類別回讀失敗`);
+      } catch {
+        console.error(`#${card.number} 自動補類別失敗，保留在稽核報告`);
+      }
+    }
+  }
   const findings = auditCards(cards, DEAD_LABELS, new Date(), staleDays);
 
   if (argv.includes("--json")) {
