@@ -84,6 +84,7 @@ describe("board audit recurring Auto-add", () => {
     ["human", ["--fill-recurring"], false, false],
     ["renamed", ["--fill-recurring"], false, true],
     ["unlabeled", ["--fill-recurring"], false, true],
+    ["done", ["--fill-recurring"], false, false],
     ["closed", ["--fill-recurring"], false, false],
     ["same-number", ["--fill-recurring"], true, false],
     ["foreign", ["--fill-recurring"], false, false],
@@ -108,11 +109,11 @@ esac
       const lookup = (category: { name: string } | null) =>
         data({ repository: { issue: {
           title: mode === "renamed" ? "manual task" : item.content.title,
-          state: mode === "closed" ? "CLOSED" : "OPEN",
+          state: mode === "closed" || mode === "done" ? "CLOSED" : "OPEN",
           labels: mode === "unlabeled" ? { nodes: [] } : { nodes: [{ name: "code-review" }] },
           projectItems: { nodes: [
             ...(mode === "same-number" ? [{ ...item, id: "other", project: { id: "other", number: 10 }, category: { name: "工程流程" } }] : []),
-            { ...item, category },
+            { ...item, category, fieldValueByName: { name: mode === "done" ? "Done" : "Todo" } },
           ] },
         } } });
       const empty = { nodes: [] };
@@ -126,6 +127,7 @@ esac
         EMPTY: lookup(null), FILLED: lookup({ name: mode === "human" ? "工程流程" : "清單／報告" }),
       } });
       expect(result.status, result.stderr).toBe(0);
+      if (mode === "done") expect(JSON.parse(result.stdout).findings).toEqual([]);
       expect(JSON.parse(result.stdout).findings.some((f: {problem: string}) => f.problem === "沒有類別")).toBe(missing);
       expect(readFileSync(log, "utf8").split("\n").filter(Boolean)).toEqual(
         writes ? [expect.stringContaining(BOARD.categoryOptions["清單／報告"])] : []);

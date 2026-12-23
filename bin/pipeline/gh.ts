@@ -95,7 +95,7 @@ export function findBoardItemForIssue(
   const query = `query { repository(owner: "${OWNER}", name: "${CENTRAL_REPO}") {
     issue(number: ${issueNumber}) { url title state labels(first: 30) { nodes { name } } projectItems(first: 100) { nodes {
       id project { id }
-      fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
+      fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name updatedAt } }
       category: fieldValueByName(name: "類別") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
     } } } } }`;
   const out = sh(`gh api graphql -f query='${query}'`);
@@ -112,7 +112,7 @@ export function findBoardItemForIssue(
               nodes: Array<{
                 id: string;
                 project: { id: string };
-                fieldValueByName: { name?: string } | null;
+                fieldValueByName: { name?: string; updatedAt?: string } | null;
                 category: { name?: string } | null;
               }>;
             };
@@ -125,6 +125,7 @@ export function findBoardItemForIssue(
   const item = issue.projectItems.nodes.find((n) => n.project?.id === BOARD.projectId);
   return item
     ? { itemId: item.id, status: item.fieldValueByName?.name ?? null, category: item.category?.name ?? null, url: issue.url,
+        statusUpdatedAt: item.fieldValueByName?.updatedAt ?? null,
         title: issue.title, issueState: issue.state, labels: issue.labels.nodes.map(l => l.name) }
     : null;
 }

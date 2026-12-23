@@ -218,11 +218,13 @@ function cmdAudit(): void {
       try {
         const current = findItem(card.number);
         if (!current) continue;
+        card.status = current.status;
+        card.statusUpdatedAt = current.statusUpdatedAt;
         card.issueState = current.issueState;
         card.title = current.title;
         card.labels = current.labels;
         card.category = current.category;
-        if (current.status !== "Todo" || recurringCategory(card) !== category) continue;
+        if (recurringCategory(card) !== category) continue;
         setBoardCategory(current.itemId, category);
         card.category = findItem(card.number)?.category ?? null;
         if (!card.category) console.error(`#${card.number} 類別回讀失敗`);
