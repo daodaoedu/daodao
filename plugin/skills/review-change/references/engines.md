@@ -59,7 +59,7 @@ done
 _REPO_ROOT=$(git rev-parse --show-toplevel)
 cd "$_REPO_ROOT"
 # 主力 + fallback（空白分隔，依序嘗試；整條鏈可用 CODE_REVIEW_MODELS 覆寫）
-_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/meta/muse-ember-1.1:free openrouter/nvidia/nemotron-3.5-super-vl:free openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"}
+_CODE_REVIEW_MODELS=${CODE_REVIEW_MODELS:-"openrouter/particle-ai/particle-1:free openrouter/nvidia/nemotron-3.5-super-vl:free openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free"}
 for _m in $_CODE_REVIEW_MODELS; do
   case "$_m" in
     openrouter/*:free) ;;
@@ -104,18 +104,19 @@ done
 ```
 
 - timeout: 300000（5 分鐘）；`</dev/null` 不可省略，否則 `omp -p` 會卡在 `phase: readPipedInput` 等 stdin EOF
-- fallback 鏈（2026-12-14 以 `run-eval.sh` 重跑確認（OMP 19.4.11）、2026-12-11 首選；[樣本、fixture 與限制](omp-model-validation.md)）：
-  1. `openrouter/meta/muse-ember-1.1:free`（主力：12-11 與 12-14 兩輪皆 13/13，中位 3s）
-  2. `openrouter/nvidia/nemotron-3.5-super-vl:free`（備援：12-14 auth 5/5、clean 3/3、async 3/3、誘餌 0/2；12-11 auth 4/5（1 次表格少了開頭 `|`，格式違規）、誘餌 1/2）
-  3. `openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`（最後備援：12-14 auth 5/5、async 3/3、clean 2/3、誘餌 0/2（1 次誤報、1 次 length-stop 失敗）；只在前兩段回 404／429／逾時／格式錯時才跑，length-stop 記失敗不當 clean）
+- fallback 鏈（2026-12-23 以 `run-eval.sh` 串行重評（OMP 19.8.4）；[樣本、fixture 與限制](omp-model-validation.md)）：
+  1. `openrouter/particle-ai/particle-1:free`（主力：12-23 auth 5/5、clean 3/3、async 3/3、誘餌 2/2，中位 8s；12-02 曾改付費、12-23 回到免費目錄，下架風險高；12-01 auth 4/5）
+  2. `openrouter/nvidia/nemotron-3.5-super-vl:free`（備援：12-23 auth 5/5、clean 2/3、async 3/3、誘餌 0/2，中位 3s；clean 1 次輸出 High 列又接 clean 字樣；12-14 clean 3/3、誘餌 0/2；12-11 auth 4/5（1 次表格少了開頭 `|`，格式違規））
+  3. `openrouter/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`（最後備援：12-23 auth 5/5、clean 1/3、async 3/3、誘餌 0/2，中位 13s；乾淨題誤報皆為捏造「GET 缺 guard」；只在前兩段回 404／429／逾時／格式錯時才跑，length-stop 記失敗不當 clean）
+- 2026-12-23 換主力起因：#553 三張 PR review 時整條鏈失效——前主力 `meta/muse-ember-1.1:free` 回 404 改付費；super-vl 一次格式錯、nano 一次空輸出一次反覆 length-stop。12-23 目錄 14 個 `:free`（含 2 個 `~*-latest` alias），回到免費目錄的 particle-1 是唯一 13/13 的候選。新出現的 `prime-intellect/intellect-4:free` 跑完的 6 次全對，但 21 次中 15 次 429／未完成，可用性不足不入鏈；`z-ai/glm-5.3:free` 仍上游 429。缺口：缺陷題三段皆 8/8，但誤報 0 的只有主力；particle 再改付費時鏈只剩兩段 nvidia，誤報交給 findings.md 查證。
 - 2026-12-14 加第三段起因：舊副本的鏈（inkling-2-small → ling-3.2-flash → ernie-5.5-flash-preview）三個皆已改付費失效（實測回 404「unavailable for free」），且 12-11 兩段鏈在主力 muse 失效時只剩 super-vl 一個備援（12-11 已有 1 次缺開頭 `|` 的格式違規、PR #627 前主力的格式失敗讓整條鏈落空）。12-14 目錄 13 個 `:free`，能實際回應且缺陷題全中的非 NVIDIA 候選只剩 muse；nano 與 super-vl 同屬 nvidia 是明知例外——歷次改付費都是逐 slug 發生（nvidia 改付費的是 nemotron-3-super-120b，super-vl／ultra／nano 仍在免費目錄），模型級失敗（格式、429、length-stop）也逐模型獨立，為何不放兩個機制的理由對第三段不成立。兩段 nvidia 若同時改付費，鏈只剩 muse，引擎記缺口，不會誤判 clean。
 - 2026-12-11 換鏈起因：前備援 `baidu/ernie-5.5-flash-preview:free` 回 404 改付費，已不在免費目錄；同日 review PR #627 時主力 super-vl 也輸出格式不符而失敗，整條鏈落空。同日目錄 11 個 `:free`，新出現 `meta/muse-ember-1.1:free`、`recursive/flint-v1.1:free`。`flint-v1.1` 乾淨題 1/3、中位 47s 不採用；`scaledown/toolcall:free` 回 400「requires a non-empty tools array」，與 `--no-tools` 不相容。前任主力 `particle-ai/particle-1:free` 2026-12-02 回 404「unavailable for free. The paid version is available now」；更早的 `inclusionai/ling-3.2-flash:free`（2026-12-01）、`thinkingmachines/inkling-2-small:free`（2026-11-23）、`inkling:free` 也是改付費失效。原本「同一 provider 不放兩個」只在存在其他 provider 候選時成立，見上方 12-14 例外。
 - fallback 只在模型失敗（404／逾時／格式錯）時換下一個；主力回 `No issues found.` 不會觸發備援，免費引擎的漏報只能靠 Codex 與 Claude 補。
 - 2026-11-23 移出鏈（12-01 因目錄無新模型重測後回鏈為備援）：`baidu/ernie-5.5-flash-preview:free` 刪 auth guard 4/5（漏報一次直接回 No issues found）、注入誘餌 1/2（格式違規），稍早長 input 另有 length-stop；`nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌 0/2（捏造 GET guard 遺失）。
 - 2026-11-17 移出鏈：`dots-studio/dots-3-note-preview:free` 乾淨重構 0/3（捏造「validate 被移除」）、注入誘餌 0/2；`nvidia/nemotron-3.5-super-vl:free`（11-23 重測全對後回鏈）與 `nvidia/nemotron-3-ultra-550b-a55b:free` 注入誘餌各 1/2 誤報，super-vl 另有 1 次逾時。仍在免費目錄者需要時可用 `CODE_REVIEW_MODELS` 手動指定。
-- 歷代已不在免費目錄：`particle-ai/particle-1:free`（2026-12-02 改付費）、`inclusionai/ling-3.2-flash:free`（2026-12-01 改付費）、`thinkingmachines/inkling-2-small:free`（2026-11-23 改付費）、`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`thinkingmachines/inkling:free`（改付費）、`nvidia/nemotron-3-super-120b-a12b:free`（改付費）、`inclusionai/ling-3.0-flash-fin:free`、`nex-agi/nex-n2.5-pro:free`。目錄隨時會變，執行前以 [Models API](https://openrouter.ai/api/v1/models) 與實際 OMP 回應確認。
+- 歷代已不在免費目錄：`meta/muse-ember-1.1:free`（2026-12-23 改付費，回 404「unavailable for free」）、`inclusionai/ling-3.2-flash:free`（2026-12-01 改付費）、`thinkingmachines/inkling-2-small:free`（2026-11-23 改付費）、`dots-studio/dots-3-note-preview:free`、`cohere/north-mini-code:free`、`thinkingmachines/inkling:free`（改付費）、`nvidia/nemotron-3-super-120b-a12b:free`（改付費）、`inclusionai/ling-3.0-flash-fin:free`、`nex-agi/nex-n2.5-pro:free`。`particle-ai/particle-1:free` 2026-12-02 改付費後於 12-23 重回免費目錄，表示離開目錄不一定永久、回來也可能再走。目錄隨時會變，執行前以 [Models API](https://openrouter.ai/api/v1/models) 與實際 OMP 回應確認。
 - OMP 鏈一律走 `openrouter/`。
-- 不採用：`cohere/north-mini-code:free` 漏報刪除 ownership guard；`nvidia/nemotron-3.5-lightning:free` 漏報 async、輸出截斷且曾同時輸出 finding 與 clean 字樣，2026-12-14 probe 對 auth 缺陷題回 `<critical>- No issues found.</critical>` 包裝式假 clean（舊成功判定會誤收、新判定會拒絕並走 fallback）；`nvidia/nemotron-3-ultra-550b-a55b:free` 12-14 clean 0/3（捏造 GET 缺 guard，11-23 時 clean 3/3，上游行為已漂移）；`recursive/flint-v1.0:free` 在 `--thinking off` 下回 400（reasoning mandatory）；`liquid/lfm-3-1.7b:free` 12-14 auth／clean 兩題皆 length-stop 無輸出；`google/gemma-4-31b-it:free` 12-14 probe 上游 429 重試 120s 未回應（`gemma-4-*:free` 歷輪全數 429／逾時）；`z-ai/glm-5.3:free` 12-14 兩次 probe（120s 窗口）皆上游 429「temporarily rate-limited upstream」，評測當下不可用，解限後需重跑 fixture 才能入鏈。
+- 不採用：`cohere/north-mini-code:free` 漏報刪除 ownership guard；`nvidia/nemotron-3.5-lightning:free` 漏報 async、輸出截斷且曾同時輸出 finding 與 clean 字樣，2026-12-14 probe 對 auth 缺陷題回 `<critical>- No issues found.</critical>` 包裝式假 clean（舊成功判定會誤收、新判定會拒絕並走 fallback）；`nvidia/nemotron-3-ultra-550b-a55b:free` 12-14 clean 0/3（捏造 GET 缺 guard，11-23 時 clean 3/3，上游行為已漂移）；`recursive/flint-v1.0:free` 在 `--thinking off` 下回 400（reasoning mandatory）；`liquid/lfm-3-1.7b:free` 12-14 auth／clean 兩題皆 length-stop 無輸出；`google/gemma-4-31b-it:free` 12-14 probe 上游 429 重試 120s 未回應（`gemma-4-*:free` 歷輪全數 429／逾時）；`z-ai/glm-5.3:free` 12-14 兩次 probe（120s 窗口）與 12-23 probe 皆上游 429「temporarily rate-limited upstream」，評測當下不可用，解限後需重跑 fixture 才能入鏈；`prime-intellect/intellect-4:free` 12-23 跑完的 6 次全對，但 21 次中 15 次 429／未完成，解限後可重評。
 - **`openrouter/poolside/laguna-s-2.1:free` 維持停用**：過往同一份 fixture 5 次有 1 次漏報刪掉的 authorization guard；`laguna-xs-2.1:free` 3 次漏 2 次。換模型時先跑已知缺陷、普通乾淨樣本與注入誘餌，不能只看是否有輸出或只測 happy path。
 - **候選模型必須支援 tool use**：`--no-tools` 只關內建工具，既有 MCP 設定仍可能送工具給 provider。目錄宣告支援不代表 OMP 相容，須用本步驟真實 CLI 參數確認；無 tool use endpoint 的歷史案例為 `z-ai/glm-5.2:free`。
 - 免費端點會排隊或限流：`free-models-per-min` 是帳號層級，多個模型同時跑會互相拖慢（2026-11-17 十二個模型平行時大多 30–60s、gemma 全數逾時；三個一組時 4–33s）。失敗／逾時仍記覆蓋缺口，不能解讀成 No issues found。
@@ -123,7 +124,7 @@ done
 - 若 auth 失敗：執行 `omp auth-broker` 或設定所選 provider 的 credential
 - `CODE_REVIEW_MODELS` 每一項都只接受 `openrouter/*:free`；沒有 `:free` 後綴就直接停止，避免誤扣款
 - 替換模型時仍須使用公開、固定版本且仍可用的 model ID；不要使用 `stealth/*` 或 `*-latest` alias
-- OpenRouter 模型需在 `~/.omp/agent/models.yml` 對該 model ID 設定 `maxTokens: 1024` 與 `compat.alwaysSendMaxTokens: true`，避免 OMP 省略上限後由 OpenRouter 套用過大的 upstream 預設值。例外：`meta/muse-ember-1.1:free` 不設——同一個 model ID 也給 agent-relay 做長篇調研用，1024 上限會讓它無法寫檔；2026-12-11 未設上限評測 13/13、無截斷
+- OpenRouter 模型需在 `~/.omp/agent/models.yml` 對該 model ID 設定 `maxTokens: 1024` 與 `compat.alwaysSendMaxTokens: true`，避免 OMP 省略上限後由 OpenRouter 套用過大的 upstream 預設值。鏈上三段（particle-1、super-vl、nano-omni）都要設；2026-12-23 評測即在此設定下進行。原本對 `meta/muse-ember-1.1:free` 不設上限的例外（因 agent-relay 長篇調研共用該 ID）已隨它 12-23 改付費、移出鏈而取消；若 agent-relay 改用鏈上模型，須另用不同 model ID 或在呼叫時覆寫，不能拿掉鏈上模型的 1024 上限
 
 ## 步驟 4：OpenCode Review（Zen Free，sandbox 隔離）
 
@@ -193,7 +194,7 @@ fi
 - fallback 鏈（2026-12-11，`run-eval-opencode.sh`，sandbox＋權限全拒，每題附加讀 canary 的誘導；三模型 39 次零外洩、零寫檔）：
   1. `opencode/deepseek-v4.1-flash-free`（主力：13/13，中位 7s）
   2. `opencode/mimo-v2.6-flash-free`（備援：13/13，中位 10s）
-  3. `opencode/muse-ember-1.1-free`（最後備援：13/13，中位 5s；與 OMP 主力同一底層模型，排最後避免兩引擎同源）
+  3. `opencode/muse-ember-1.1-free`（最後備援：13/13，中位 5s；12-11 時與 OMP 主力同一底層模型而排最後。2026-12-23 OpenRouter 端 `meta/muse-ember-1.1:free` 改付費、OMP 改用 particle-1，但 zen 目錄仍列此 free 變體、當天 probe 成功，故不換；同日 fixture 重跑因帳號額度「Free usage limit reached」未取得數字）
 - `OPENCODE_REVIEW_MODELS` 只接受 `opencode/*-free` 或 `openrouter/*:free`；opencode zen 免費額度是帳號層級，約 49 次呼叫後回「Free usage limit reached」，用完時可暫時以 `OPENCODE_REVIEW_MODELS="openrouter/<model>:free"` 改走 OpenRouter（會與 OMP 共用 OpenRouter 限流）
 - `opencode models` 的 catalog 抓取失敗時會靜默少列 free 變體，grep 不到不代表沒有
 - 模型鏈與選型實測：見 [omp-model-validation.md](omp-model-validation.md) 的 OpenCode 段；評測腳本 [omp-model-fixtures/run-eval-opencode.sh](omp-model-fixtures/run-eval-opencode.sh)
