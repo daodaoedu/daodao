@@ -18,7 +18,7 @@ for (const [, id] of query.matchAll(/i(\\d+): issue/g)) {
   const source = { __typename: "PullRequest", number, state: "OPEN", repository: { name: "daodao" },
     body: "x".repeat(60000) + "\\nRefs daodao#" + number };
   repository["i" + id] = { number, state: "OPEN", labels: { nodes: [] }, assignees: { nodes: [] },
-    subIssues: { nodes: [] }, labelEvents: { nodes: [] },
+    subIssues: { totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }, labelEvents: { nodes: [] },
     timelineItems: { nodes: Array(4).fill({ source }) } };
 }
 process.stdout.write(JSON.stringify({ data: { repository } }));

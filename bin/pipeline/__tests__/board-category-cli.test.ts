@@ -123,7 +123,8 @@ esac
         ...process.env, PATH: dir, MODE: mode, LOG: log,
         LIST: data({ organization: { projectV2: { items: { nodes: [item], pageInfo: { hasNextPage: false } } } } }),
         LINKS: data({ repository: { i42: { number: 42, state: "OPEN", labels: { nodes: [{ name: "code-review" }] },
-          assignees: empty, timelineItems: empty, labelEvents: empty, subIssues: empty } } }),
+          assignees: empty, timelineItems: empty, labelEvents: empty,
+          subIssues: { nodes: [], totalCount: 0, pageInfo: { hasNextPage: false, endCursor: null } } } } }),
         EMPTY: lookup(null), FILLED: lookup({ name: mode === "human" ? "工程流程" : "清單／報告" }),
       } });
       expect(result.status, result.stderr).toBe(0);

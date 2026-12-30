@@ -197,6 +197,47 @@ function readIssues(fields: string[]): unknown[] {
   }
 }
 
+type ChildPage = {
+  totalCount: number;
+  pageInfo: { hasNextPage: boolean; endCursor: string | null };
+  nodes: Array<{ number: number; state: "OPEN" | "CLOSED"; repository: { name: string } }>;
+};
+
+function childFields(cursor?: string): string {
+  const after = cursor ? ", after: " + JSON.stringify(cursor) : "";
+  return `subIssues(first: 100${after}) {
+    totalCount pageInfo { hasNextPage endCursor }
+    nodes { number state repository { name } }
+  }`;
+}
+
+// GitHub can return an outdated subIssuesSummary even alongside the current children (#145).
+function readChildren(number: number, first: ChildPage) {
+  const children: ChildPage["nodes"] = [];
+  const seen = new Set<string>();
+  const invalid = () => new Error(`#${number} 子卡清單不完整或查詢期間發生變動，請重跑稽核`);
+  let page = first;
+  for (;;) {
+    if (page.totalCount !== first.totalCount) throw invalid();
+    for (const child of page.nodes) {
+      if (!child || !["OPEN", "CLOSED"].includes(child.state)) throw invalid();
+      const key = `${child.repository.name}#${child.number}`;
+      if (seen.has(key)) throw invalid();
+      seen.add(key);
+      children.push(child);
+    }
+    if (!page.pageInfo.hasNextPage) break;
+    const cursor = page.pageInfo.endCursor;
+    if (!cursor || !page.nodes.length || children.length >= first.totalCount) throw invalid();
+    const [next] = readIssues([`i${number}: issue(number: ${number}) { ${childFields(cursor)} }`]);
+    const node = next as { subIssues?: ChildPage } | null;
+    if (!node?.subIssues) throw invalid();
+    page = node.subIssues;
+  }
+  if (children.length !== first.totalCount) throw invalid();
+  return children;
+}
+
 /** Up to 50 issues per request: state, labels, and cross-referenced PRs. */
 export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks> {
   const result = new Map<number, IssueLinks>();
@@ -207,9 +248,8 @@ export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks>
         (n) => `i${n}: issue(number: ${n}) { number state updatedAt
           labels(first: 30) { nodes { name } }
           assignees(first: 10) { nodes { login } }
-          subIssuesSummary { total completed }
           parent { number }
-          subIssues(first: 100) { nodes { number repository { name } } }
+          ${childFields()}
           labelEvents: timelineItems(last: 20, itemTypes: [LABELED_EVENT]) { nodes {
             ... on LabeledEvent { createdAt label { name } }
           } }
@@ -225,9 +265,8 @@ export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks>
         updatedAt: string;
         labels: { nodes: Array<{ name: string }> };
         assignees: { nodes: Array<{ login: string }> };
-        subIssuesSummary: { total: number; completed: number } | null;
         parent: { number: number } | null;
-        subIssues: { nodes: Array<{ number: number; repository: { name: string } }> };
+        subIssues: ChildPage;
         timelineItems: { nodes: Array<{ source?: PRNode; subject?: PRNode }> };
         labelEvents: { nodes: Array<{ createdAt?: string; label?: { name: string } }> };
       };
@@ -251,15 +290,16 @@ export function getCentralIssueLinks(numbers: number[]): Map<number, IssueLinks>
       for (const e of node.labelEvents.nodes) {
         if (e.label && e.createdAt) labelAddedAt[e.label.name] = e.createdAt; // oldest → newest
       }
+      const children = readChildren(node.number, node.subIssues);
       result.set(node.number, {
         number: node.number,
         state: node.state,
         updatedAt: node.updatedAt,
         labels: node.labels.nodes.map((l) => l.name),
         assignees: node.assignees.nodes.map((a) => a.login),
-        subIssues: node.subIssuesSummary ?? { total: 0, completed: 0 },
+        subIssues: { total: children.length, completed: children.filter(child => child.state === "CLOSED").length },
         parent: node.parent?.number ?? null,
-        foreignSubIssues: node.subIssues.nodes
+        foreignSubIssues: children
           .filter((s) => s.repository.name !== CENTRAL_REPO)
           .map((s) => `${s.repository.name}#${s.number}`),
         prs: Array.from(prs, ([ref, v]) => ({ ref, ...v })),
